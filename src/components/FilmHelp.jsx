@@ -16,6 +16,7 @@ const SECTIONS = [
   ]],
   ['Takes prüfen', [
     'Nicht zufrieden: Prompt ändern und erneut „→ ComfyUI“. Es kommen neue Takes dazu, nichts geht verloren.',
+    '„🎲 New seed“ an einem Take rendert genau dessen Prompt mit neuem Seed noch einmal. Referenzen, Stimmen und LoRAs sind die gerade geladenen.',
     'Zufrieden: beim besten Take „Keep this take“. Die App kopiert dessen Zwischenstand für den Anschluss und lässt das Video vom Vision-Modell beschreiben.',
     'Unter „What the kept clip shows“ kannst du die Beschreibung korrigieren; „👁 Look again“ erzeugt sie neu.',
   ]],

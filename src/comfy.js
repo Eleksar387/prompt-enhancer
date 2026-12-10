@@ -225,6 +225,11 @@ export const approveTake = (comfyUrl, { latent, film, scene, index }) =>
 // A browser-playable copy of a take (the chain workflow saves 4:4:4 H.264).
 export const previewVideo = (comfyUrl, file) => postBridge(comfyUrl, 'preview_clip', { file })
 
+// Permanently deletes one take's video, preview and latent (and, with `slot`, the
+// copy the film chain continues from).
+export const deleteTake = (comfyUrl, { film, take, video, latent, slot }) =>
+  postBridge(comfyUrl, 'delete_take', { film, take, video, latent, slot })
+
 // Joins finished videos into a new one (never overwrites).
 export const joinVideos = (comfyUrl, title, files) => postBridge(comfyUrl, 'join_film', { title, files })
 

@@ -1,10 +1,25 @@
 import { describe, it, expect } from 'vitest'
-import { newFilm, addClip, dropLastClip, chooseTake, updateClip, takeChain, sendBlocker, clipPlan, filmMessageBlock, seenFrameTimes, chosenVideos } from '../src/filmChain'
+import { newFilm, addClip, removeLastClip, removeTake, canDeleteTake, canDeleteClip, chooseTake, updateClip, takeChain, sendBlocker, clipPlan, filmMessageBlock, seenFrameTimes, chosenVideos } from '../src/filmChain'
 
 const take = (id, prompt = 'detailed_description: [Shot 1] She sits.') => ({ id, prompt, video: { filename: `${id}.mp4`, subfolder: 'video' } })
 const rendered = (film, i, id) => chooseTake(updateClip(film, i, { takes: [take(id)] }), i, id)
 
 describe('film chain', () => {
+  it('deletes unused takes anywhere, the kept one only on the last clip', () => {
+    let film = addClip(rendered(newFilm('f'), 0, 'a'))
+    film = updateClip(film, 0, { takes: [take('a'), take('b')], seen: 'x' })
+    expect(canDeleteTake(film, 0, 'a')).toBe(false)
+    expect(canDeleteTake(film, 0, 'b')).toBe(true)
+    expect(removeTake(film, 0, 'b').clips[0]).toMatchObject({ chosen: 'a', seen: 'x' })
+    const one = removeLastClip(film)
+    expect(canDeleteTake(one, 0, 'a')).toBe(true)
+    expect(removeTake(one, 0, 'a').clips[0]).toMatchObject({ chosen: null, seen: '' })
+    expect(canDeleteClip(one)).toBe(false)
+    expect(removeLastClip(one)).toBe(one)
+    expect(canDeleteClip(film)).toBe(true)
+    expect(canDeleteClip(updateClip(film, 1, { takes: [{ id: 'p', video: null, error: '' }] }))).toBe(false)
+  })
+
   it('starts with one 192-frame clip and keeps continuing clips at 192', () => {
     let film = newFilm('abc-123')
     expect(film.id).toBe('abc123')
@@ -13,7 +28,7 @@ describe('film chain', () => {
     film = addClip(rendered(film, 0, 'a'))
     expect(film.clips[1]).toMatchObject({ scene: 1, pos: 2, seconds: 6 })
     expect(clipPlan(film.clips[1]).lengthFrames).toBe(192)
-    expect(dropLastClip(film).clips).toHaveLength(1)
+    expect(removeLastClip(film).clips).toHaveLength(1)
   })
 
   it('loads the previous slot when continuing, and restarts in a new scene on a cut', () => {

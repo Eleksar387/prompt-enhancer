@@ -197,3 +197,6 @@ They are all queued at once, each saving its latent to
 `output/h3_context_pe/<run>/t<k>/`. Keeping a take (`POST /prompt_enhancer/approve_take`,
 `takes.py`) copies that latent to `h3_context_pe/film-<id>/scene-N/`, which the next
 clip continues from and H3 Chain Upscale reads. Restart ComfyUI after updating.
+
+Deleting a take or clip in the app (`POST /prompt_enhancer/delete_take`) removes that
+take's video, preview copy and latent for good, and the scene copy of a kept take.

@@ -124,5 +124,19 @@ def _register_routes():
             traceback.print_exc()
             return web.json_response({"error": f"{type(e).__name__}: {e}"}, status=500)
 
+    # Iterative films: delete one take's files, on the user's request in the app.
+    @routes.post("/prompt_enhancer/delete_take")
+    async def delete_take(request):
+        try:
+            data = await request.json()
+            return web.json_response(await asyncio.get_running_loop().run_in_executor(
+                None, takes.delete_take, folder_paths.get_output_directory(), data.get("film"),
+                data.get("take"), data.get("video"), data.get("latent"), data.get("slot")))
+        except takes.TakeError as e:
+            return web.json_response({"error": str(e)}, status=400)
+        except Exception as e:
+            traceback.print_exc()
+            return web.json_response({"error": f"{type(e).__name__}: {e}"}, status=500)
+
 
 _register_routes()

@@ -50,12 +50,21 @@ export function addClip(film, { continues = true } = {}) {
   return { ...film, clips: [...film.clips, newClip(prev, { continues })] }
 }
 
-// The last clip can be removed again while nothing was rendered for it.
-export function dropLastClip(film) {
-  const last = film.clips[film.clips.length - 1]
-  if (film.clips.length < 2 || last.takes.length) return film
-  return { ...film, clips: film.clips.slice(0, -1) }
-}
+export const takeRendering = (take) => !take.video && !take.error
+
+// Clips are only removed from the end, so a take that is part of the film can
+// only go on the last clip; unused takes can go anywhere.
+export const canDeleteTake = (film, i, takeId) => film.clips[i].chosen !== takeId || i === film.clips.length - 1
+
+export const removeTake = (film, i, takeId) => withClip(film, i, (c) => ({
+  ...c,
+  takes: c.takes.filter((t) => t.id !== takeId),
+  ...(c.chosen === takeId ? { chosen: null, seen: '', stale: false } : {}),
+}))
+
+export const canDeleteClip = (film) => film.clips.length > 1 && !film.clips[film.clips.length - 1].takes.some(takeRendering)
+
+export const removeLastClip = (film) => (film.clips.length < 2 ? film : { ...film, clips: film.clips.slice(0, -1) })
 
 // Choosing a different take of an earlier clip leaves the clips that continued it
 // (same scene) out of step: they are marked, never deleted.

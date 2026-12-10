@@ -1150,7 +1150,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     "resolutions": [],
     "short": null,
     "show": {
-      "camera": false,
       "dialogue": false,
       "duration": false,
       "frameMode": false,
@@ -1190,7 +1189,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     ],
     "short": "Flux.dev",
     "show": {
-      "camera": false,
       "dialogue": false,
       "duration": false,
       "frameMode": false,
@@ -1228,7 +1226,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     ],
     "short": "Klein",
     "show": {
-      "camera": false,
       "dialogue": false,
       "duration": false,
       "frameMode": false,
@@ -1266,7 +1263,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     ],
     "short": null,
     "show": {
-      "camera": false,
       "dialogue": false,
       "duration": false,
       "frameMode": false,
@@ -1302,7 +1298,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     ],
     "short": null,
     "show": {
-      "camera": true,
       "dialogue": false,
       "duration": true,
       "frameMode": false,
@@ -1338,7 +1333,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     ],
     "short": null,
     "show": {
-      "camera": false,
       "dialogue": false,
       "duration": false,
       "frameMode": false,
@@ -1376,7 +1370,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     ],
     "short": null,
     "show": {
-      "camera": true,
       "dialogue": true,
       "duration": true,
       "frameMode": true,
@@ -1414,7 +1407,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     ],
     "short": null,
     "show": {
-      "camera": true,
       "dialogue": true,
       "duration": true,
       "frameMode": true,
@@ -1475,7 +1467,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     ],
     "short": null,
     "show": {
-      "camera": true,
       "dialogue": true,
       "duration": true,
       "frameMode": true,
@@ -1511,7 +1502,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     ],
     "short": null,
     "show": {
-      "camera": false,
       "dialogue": false,
       "duration": false,
       "frameMode": false,
@@ -1555,7 +1545,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     ],
     "short": "SDXL",
     "show": {
-      "camera": false,
       "dialogue": false,
       "duration": false,
       "frameMode": false,
@@ -1591,7 +1580,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     ],
     "short": null,
     "show": {
-      "camera": false,
       "dialogue": false,
       "duration": false,
       "frameMode": false,
@@ -1629,7 +1617,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     ],
     "short": "Z-Image Turbo",
     "show": {
-      "camera": false,
       "dialogue": false,
       "duration": false,
       "frameMode": false,

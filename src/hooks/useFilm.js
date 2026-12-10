@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { listFilms, putFilm, deleteFilm } from '../db'
-import { fetchTakeResults, approveTake, joinVideos, previewVideo, comfyViewUrl, fetchComfyImageBlob } from '../comfy'
-import { newFilm, addClip, dropLastClip, chooseTake, updateClip, chosenVideos } from '../filmChain'
+import { fetchTakeResults, approveTake, joinVideos, previewVideo, deleteTake, comfyViewUrl, fetchComfyImageBlob } from '../comfy'
+import { newFilm, addClip, removeLastClip, removeTake, canDeleteTake, canDeleteClip, chooseTake, updateClip, chosenVideos } from '../filmChain'
 import { notifyDone } from '../notify'
 
 const OPEN_KEY = 'prompt-enhancer-film'
@@ -31,7 +31,7 @@ export function useFilm({ comfyUrl, describe }) {
   const [film, setFilm] = useState(null)
   const [films, setFilms] = useState([])
   const [at, setAt] = useState(null)       // clip being worked on; null = the last one
-  const [busy, setBusy] = useState('')     // 'choose' | 'seen' | 'join'
+  const [busy, setBusy] = useState('')     // 'choose' | 'seen' | 'join' | 'delete'
   const [error, setError] = useState('')
   const [joined, setJoined] = useState(null)
   const savedRef = useRef('')
@@ -47,11 +47,13 @@ export function useFilm({ comfyUrl, describe }) {
     })
   }, [])
 
-  // Every change is saved; an untouched new film is not (nothing in it yet).
+  // Every change is saved; an untouched new film is not (nothing in it yet). A film
+  // saved before is saved even when emptied, or deleted takes would come back.
   useEffect(() => {
     if (!film) return undefined
     const text = JSON.stringify(film)
-    if (text === savedRef.current || !film.clips.some((c) => c.takes.length)) return undefined
+    const worthSaving = film.clips.some((c) => c.takes.length) || films.some((f) => f.id === film.id)
+    if (text === savedRef.current || !worthSaving) return undefined
     const timer = setTimeout(() => {
       savedRef.current = text
       setFilms((list) => [film, ...list.filter((f) => f.id !== film.id)])
@@ -121,6 +123,42 @@ export function useFilm({ comfyUrl, describe }) {
     await look(i, take)
   }
 
+  // Files first, then the film: a take ComfyUI could not delete stays listed.
+  const eraseTake = async (i, take) => {
+    const clip = film.clips[i]
+    if (take.video || take.latent) {
+      const slot = clip.chosen === take.id ? { scene: clip.scene, index: clip.pos } : null
+      await deleteTake(comfyUrl, { film: film.id, take: take.id, video: take.video, latent: take.latent, slot })
+    }
+    setFilm((f) => (f?.id === film.id ? removeTake(f, i, take.id) : f))
+  }
+
+  const erasing = async (work) => {
+    setError(''); setJoined(null); setBusy('delete')
+    try {
+      await work()
+    } catch (e) {
+      setError(`Not deleted: ${e.message}`)
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const removeOneTake = (i, takeId) => {
+    if (!canDeleteTake(film, i, takeId)) return undefined
+    return erasing(() => eraseTake(i, film.clips[i].takes.find((t) => t.id === takeId)))
+  }
+
+  const removeClip = () => {
+    if (!canDeleteClip(film)) return undefined
+    const i = film.clips.length - 1
+    return erasing(async () => {
+      for (const take of film.clips[i].takes) await eraseTake(i, take)
+      setAt(null)
+      setFilm((f) => (f?.id === film.id ? removeLastClip(f) : f))
+    })
+  }
+
   const join = async () => {
     setError(''); setBusy('join')
     try {
@@ -147,7 +185,8 @@ export function useFilm({ comfyUrl, describe }) {
     remember,
     select: (i) => { setAt(i); setError('') },
     next: (continues) => { reset(); setFilm((f) => addClip(f, { continues })) },
-    dropLast: () => { reset(); setFilm((f) => dropLastClip(f)) },
+    deleteTake: removeOneTake,
+    deleteClip: removeClip,
     patchClip: (i, patch) => setFilm((f) => updateClip(f, i, patch)),
     patchFilm: (patch) => setFilm((f) => ({ ...f, ...patch })),
     choose,

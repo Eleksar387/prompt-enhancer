@@ -1,4 +1,4 @@
-import { CAMERA_GROUPS, spokenLangDef } from './constants'
+import { spokenLangDef } from './constants'
 
 // public-domain cyrb53 (Bryc) — fast 53-bit non-crypto string hash, base-36 out.
 // Used only for cache keys, never security.
@@ -147,9 +147,6 @@ export const taStyle = {
   color: 'var(--pe-ink)', fontSize: 15, resize: 'vertical', outline: 'none',
   lineHeight: 1.6, transition: 'border-color 0.15s', fontFamily: 'var(--pe-mono)',
 }
-
-export const moveLabel = (id) =>
-  CAMERA_GROUPS.flatMap(g => g.moves).find(m => m.id === id)?.label || id
 
 export function recommendRes(nw, nh, presets) {
   const r = nw / nh

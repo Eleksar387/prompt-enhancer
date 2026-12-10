@@ -38,5 +38,57 @@ class ApproveTake(unittest.TestCase):
                 takes.approve_take(self.out, latent, film, 1, 2)
 
 
+class DeleteTake(unittest.TestCase):
+    def setUp(self):
+        self.out = tempfile.mkdtemp()
+        self.video = {"subfolder": "video", "filename": "film-abc-c02-k1_00001_.mp4"}
+        self.latent = {"subfolder": "h3_context_pe/r1/t1", "filename": "clip_00002.safetensors"}
+        self.files = ["video/film-abc-c02-k1_00001_.mp4", "video/pe_preview/film-abc-c02-k1_00001_.mp4",
+                      "h3_context_pe/r1/t1/clip_00002.safetensors", "h3_context_pe/film-abc/scene-1/clip_00002.safetensors"]
+        self.others = ["video/film-abc-c02-k2_00001_.mp4", "h3_context_pe/film-abc/scene-1/clip_00001.safetensors", "keep.mp4"]
+        for name in self.files + self.others:
+            os.makedirs(os.path.dirname(os.path.join(self.out, name)), exist_ok=True)
+            open(os.path.join(self.out, name), "wb").close()
+
+    def there(self, names):
+        return [os.path.isfile(os.path.join(self.out, n)) for n in names]
+
+    def test_deletes_only_this_take_and_a_second_call_is_fine(self):
+        slot = {"scene": 1, "index": 2}
+        self.assertEqual(takes.delete_take(self.out, "abc", "k1", self.video, self.latent, slot), {"deleted": 4})
+        self.assertEqual(self.there(self.files), [False] * 4)
+        self.assertEqual(self.there(self.others), [True] * 3)
+        self.assertEqual(takes.delete_take(self.out, "abc", "k1", self.video, self.latent, slot), {"deleted": 0})
+
+    def test_without_a_slot_the_scene_copy_stays(self):
+        takes.delete_take(self.out, "abc", "k1", self.video, self.latent)
+        self.assertEqual(self.there(self.files), [False, False, False, True])
+
+    def test_accepts_the_latent_of_an_older_take(self):
+        latent = {"subfolder": "h3_context_pe/r0", "filename": "clip_00001.safetensors"}
+        os.makedirs(os.path.join(self.out, latent["subfolder"]))
+        open(os.path.join(self.out, latent["subfolder"], latent["filename"]), "wb").close()
+        self.assertEqual(takes.delete_take(self.out, "abc", "k1", self.video, latent), {"deleted": 3})
+
+    def test_refuses_foreign_files_and_removes_nothing(self):
+        bad = (
+            {"video": {"subfolder": "", "filename": "keep.mp4"}},
+            {"video": {"subfolder": "video", "filename": "film-abc-c02-k2_00001_.mp4"}},
+            {"video": {"subfolder": "..", "filename": "film-abc-c02-k1_00001_.mp4"}},
+            {"video": self.video, "latent": {"subfolder": "h3_context_pe/film-abc/scene-1", "filename": "clip_00001.safetensors"}},
+            {"video": self.video, "latent": {"subfolder": "", "filename": "model.safetensors"}},
+            {"video": self.video, "slot": {"scene": "../..", "index": 1}},
+            {"video": self.video, "latent": {"subfolder": "h3_context_pe/film-abc", "filename": "x.safetensors"}},
+            {"latent": self.latent},
+            {"slot": {"scene": 1, "index": 2}},
+        )
+        for kwargs in bad:
+            with self.assertRaises(takes.TakeError):
+                takes.delete_take(self.out, "abc", "k1", **kwargs)
+        with self.assertRaises(takes.TakeError):
+            takes.delete_take(self.out, "../x", "k1", self.video)
+        self.assertEqual(self.there(self.files + self.others), [True] * 7)
+
+
 if __name__ == "__main__":
     unittest.main()

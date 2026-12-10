@@ -6,8 +6,8 @@ import {
 } from '../refVideo'
 import { blobUrlToBase64, imageHash } from '../utils'
 import VideoLibraryGallery from './VideoLibraryGallery'
+import { addSlot } from './Modal'
 
-const label = { display: 'block', fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--pe-ink-3)', margin: '16px 0 6px' }
 const field = { padding: '5px 8px', borderRadius: 6, border: '1px solid var(--pe-line)', background: 'var(--pe-surface)', color: 'var(--pe-ink)', fontSize: 13 }
 const button = { padding: '5px 10px', borderRadius: 6, border: '1px solid var(--pe-line)', background: 'var(--pe-surface)', color: 'var(--pe-ink-2)', fontSize: 13, cursor: 'pointer' }
 
@@ -78,12 +78,25 @@ export default function RefVideoBlock({ video, onChange, manualMode = false, lib
     finally { setBusy(false) }
   }
 
+  // Two grid items of MinimaxRefPanel: the small add slot (order 0, beside the
+  // image and voice slots) and, once a clip is attached, its full-width card.
   return (
-    <div>
-      <label style={label}>
-        Reference Video <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>(optional — one clip, {REF_VIDEO_MIN_SECONDS}–{REF_VIDEO_MAX_SECONDS} s; described from still frames, without sound)</span>
-      </label>
-      {video ? (
+    <div style={{ display: 'contents' }}>
+      <div style={{ order: 0, minWidth: 0 }}>
+        <div
+          onClick={() => inputRef.current?.click()}
+          onDragOver={e => e.preventDefault()}
+          onDrop={e => { e.preventDefault(); e.stopPropagation(); add(e.dataTransfer.files[0]) }}
+          title={`Optional — one clip, ${REF_VIDEO_MIN_SECONDS}–${REF_VIDEO_MAX_SECONDS} s, MP4 or WebM, ≤${REF_VIDEO_MAX_BYTES / 1024 / 1024} MB. Described from still frames, without sound.`}
+          style={addSlot}
+        >
+          {busy ? 'Reading video…' : video ? 'Replace video (1/1)' : '+ Video (0/1)'}
+        </div>
+        {library && <VideoLibraryGallery {...library} onPick={pick} />}
+      </div>
+      {(video || previous !== undefined || error) && (
+        <div style={{ order: 2, gridColumn: '1 / -1', minWidth: 0 }}>
+          {video && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 14px', background: 'var(--pe-surface)', border: '1px solid var(--pe-accent-line)', borderRadius: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <div style={{ flex: 1, fontSize: 13.5, color: 'var(--pe-ink-3)' }}>Video 1 · {video.fileName} · {Number(video.duration).toFixed(1)} s</div>
@@ -127,21 +140,13 @@ export default function RefVideoBlock({ video, onChange, manualMode = false, lib
           )}
           <div style={{ fontSize: 13, color: manualMode ? 'var(--pe-warn)' : 'var(--pe-ink-3)' }}>{manualMode ? '⚠ ' : ''}Manual and template prompts and the Director timeline ignore the video.</div>
         </div>
-      ) : (
-        <div
-          onClick={() => inputRef.current?.click()}
-          onDragOver={e => e.preventDefault()}
-          onDrop={e => { e.preventDefault(); add(e.dataTransfer.files[0]) }}
-          style={{ padding: 14, borderRadius: 8, border: '1px dashed var(--pe-line)', background: 'var(--pe-rail)', textAlign: 'center', cursor: 'pointer' }}
-        >
-          <div style={{ fontSize: 13, color: 'var(--pe-ink-3)' }}>{busy ? 'Reading video…' : `+ Add reference video — MP4 or WebM · ≤${REF_VIDEO_MAX_BYTES / 1024 / 1024} MB`}</div>
+          )}
+          {previous !== undefined && (
+            <button type="button" style={{ ...button, marginTop: 6 }} onClick={() => swap(previous)}>↶ Undo video change</button>
+          )}
+          {error && <div style={{ fontSize: 13, color: 'var(--pe-danger)', marginTop: 6 }}>{error}</div>}
         </div>
       )}
-      {previous !== undefined && (
-        <button type="button" style={{ ...button, marginTop: 6 }} onClick={() => swap(previous)}>↶ Undo video change</button>
-      )}
-      {error && <div style={{ fontSize: 13, color: 'var(--pe-danger)', marginTop: 6 }}>{error}</div>}
-      {library && <VideoLibraryGallery {...library} onPick={pick} />}
       <input ref={inputRef} type="file" accept="video/*" aria-label="Reference video file" style={{ display: 'none' }}
         onChange={e => { add(e.target.files[0]); e.target.value = '' }} />
     </div>

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Hint from './Hint'
 import { LORA_KINDS, normalizeLoraFile, loraHasFile } from '../loras'
 import { btn } from '../utils'
 import { generateId } from '../db'
@@ -44,6 +45,7 @@ export default function LoraPanel({
   subjects = {}, onSubjectChange,
   strengths = {}, onStrengthChange,
   comfyUrl = '',
+  bare = false,   // inside a titled fold: no heading of its own
 }) {
   const [open, setOpen] = useState(false)
   const [scanState, setScanState] = useState('idle') // 'idle' | 'loading' | 'error'
@@ -95,12 +97,14 @@ export default function LoraPanel({
 
   return (
     <div style={{ marginBottom: 18 }}>
-      <label style={lbl}>
-        LoRA Triggers{' '}
-        <span style={lblNote}>
-          {hint || '(activate the LoRAs this generation uses — their trigger words go into the prompt verbatim)'}
-        </span>
-      </label>
+      {bare ? (
+        <div style={{ ...lblNote, fontSize: 13, marginBottom: 8, lineHeight: 1.5 }}>Trigger words of the active LoRAs go into the prompt verbatim.</div>
+      ) : (
+        <label style={lbl}>
+          LoRA Triggers{' '}
+          {hint ? <span style={lblNote}>{hint}</span> : <Hint>Activate the LoRAs this generation uses — their trigger words go into the prompt verbatim.</Hint>}
+        </label>
+      )}
 
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'flex-start' }}>
         {shown.map(l => {

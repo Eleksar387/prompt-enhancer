@@ -3107,6 +3107,7 @@ export default function ScriptwriterPanel({
         <HistoryImageGallery
           history={history}
           onPick={addRefFromHistory}
+          pickBlocked={refImages.length >= MAX_REF_IMAGES ? 'All reference image slots are full.' : ''}
           pickHint="adds it as a reference image (link it to a character, wardrobe, location, style or prop below)"
           library={library} onAddLibraryImages={onAddLibraryImages} onRemoveLibraryImage={onRemoveLibraryImage}
           onSaveLibraryCaption={onSaveLibraryCaption} onSetLibraryRole={onSetLibraryRole}

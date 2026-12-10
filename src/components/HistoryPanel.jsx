@@ -12,7 +12,6 @@
 
 import { memo, useEffect, useState } from 'react'
 import { TARGETS, STYLE_OPTIONS, CREATIVITY_OPTIONS, ROLE_NONE } from '../constants'
-import { moveLabel } from '../utils'
 import { entryTargetLabel, entryHasImages, modelFilterLabel } from '../history'
 import { resolveRefCaption } from '../adapt'
 
@@ -22,7 +21,6 @@ const cardActions = { display: 'flex', gap: 6, alignItems: 'center', flexShrink:
 const ts = { fontSize: 13, color: 'var(--pe-ink-3)' }
 const metaLine = { fontSize: 13, color: 'var(--pe-accent-ink)', marginBottom: 6 }
 const bodyLine = { fontSize: 13.5, color: 'var(--pe-ink-2)', marginBottom: 6 }
-const dimLine = { fontSize: 13, color: 'var(--pe-ink-3)', marginBottom: 6 }
 const thumbRow = { display: 'flex', gap: 6, alignItems: 'center', marginBottom: 6, flexWrap: 'wrap' }
 const chipRow = { display: 'flex', gap: 6, flexWrap: 'wrap', margin: '6px 0' }
 const outBox = { background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '8px 10px' }
@@ -323,7 +321,6 @@ const StandardCard = memo(function StandardCard({ h, projects, restoringId, acti
   const ml = h.outputCount === 1 ? h.model : '3 variants'
   const sl = STYLE_OPTIONS.find(s => s.id === h.style)?.label
   const cl = CREATIVITY_OPTIONS.find(c => c.id === h.creativity)?.label
-  const moves = (h.moves || []).map(moveLabel)
   const hasImages = !!(h.firstImg || h.midImg || h.lastImg) || (h.refImages && h.refImages.length > 0)
   const outputCount = h.outputs?.length || 0
 
@@ -338,7 +335,6 @@ const StandardCard = memo(function StandardCard({ h, projects, restoringId, acti
   // pattern as the vision-description editor below it.
   const sceneBlock = (
     <>
-      {moves.length > 0 && <div style={dimLine}>Camera: {moves.join(', ')}</div>}
       <div style={bodyLine}>{h.scene ? h.scene : <span style={{ color: 'var(--pe-ink-3)' }}>(proposed from image)</span>}</div>
       {h.dialogue && <div style={bodyLine}>Dialogue: "{h.dialogue}"{h.delivery ? ` (${h.delivery})` : ''}</div>}
       {h.soundscape && <div style={bodyLine}>Soundscape: {h.soundscape}</div>}

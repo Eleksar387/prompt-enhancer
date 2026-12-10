@@ -1,4 +1,6 @@
 import { useState, useMemo, useRef, useEffect, useCallback, memo } from 'react'
+import Modal, { libraryButton } from './Modal'
+import Lightbox from './Lightbox'
 import { MINIMAX_H3_REF_ROLES, IMAGE_ROLES, ROLE_NONE, ROLE_GENERAL, roleIcon, normalizeRole } from '../constants'
 import { resolveRefCaption } from '../adapt'
 import { DRAG_MIME, setDragImage, resolveDragImage } from '../imageDrag'
@@ -490,34 +492,6 @@ export const pickPayload = (img, base) => ({
 // only thing that changes per keystroke elsewhere in the app is nothing at all —
 // `img` comes from a memoized collectImages() and every callback is stable, so a
 // tile re-renders only when it is the one whose info panel opened or closed.
-function Lightbox({ img, onClose }) {
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-  return (
-    <div
-      role="dialog" aria-label="Full-size image" data-testid="image-lightbox"
-      onClick={onClose}
-      style={{ position: 'fixed', inset: 0, zIndex: 10000, background: 'rgba(0,0,0,0.85)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 16 }}
-    >
-      <button
-        onClick={onClose} aria-label="Close"
-        style={{ position: 'absolute', top: 12, right: 16, fontSize: 22, color: '#fff', background: 'none', border: 'none', cursor: 'pointer' }}
-      >✕</button>
-      <img
-        src={img.url} alt={img.fileName}
-        onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: '92vw', maxHeight: '88vh', objectFit: 'contain', borderRadius: 6 }}
-      />
-      <div style={{ color: '#ddd', fontSize: 13 }} onClick={(e) => e.stopPropagation()}>
-        {img.fileName} · {roleIcon(img.role)} {roleLabel(img.role)}
-      </div>
-    </div>
-  )
-}
-
 const Tile = memo(function Tile({ img, selected, onPick, onToggleInfo, onDragStart, onRemove, onZoom }) {
   const pick = onPick ? async () => {
     const resolved = await resolveDragImage({ url: img.url, mediaType: img.mediaType, fileName: img.fileName, hash: img.hash })
@@ -602,11 +576,13 @@ function HistoryImageGallery({
   library = [], onAddLibraryImages = null, onRemoveLibraryImage = null,
   onSaveLibraryCaption = null, onSetLibraryRole = null, onDescribeLibraryImage = null,
   imageMeta = null, onSaveImageCaption = null, onSetImageRole = null, onDescribeImage = null,
+  pickBlocked = '',
 }) {
   const [open, setOpen] = useState(false)
+  const [picked, setPicked] = useState('')   // file name of the last click-added image
+  const [dragging, setDragging] = useState(false)
   const [infoFor, setInfoFor] = useState(null)  // img.key of the open info panel
   const [dragOver, setDragOver] = useState(false)
-  const touchedRef = useRef(false)
   const { images, stats } = useMemo(() => collectImages(history, imageMeta || {}), [history, imageMeta])
 
   // Library items merged in alongside the history-derived ones — no
@@ -618,12 +594,6 @@ function HistoryImageGallery({
     () => [...libraryTiles(library, imageMeta || {}), ...images].sort((a, b) => b.ts - a.ts),
     [library, images, imageMeta],
   )
-
-  // Open it the first time images are available so it's actually discoverable;
-  // once the user toggles it themselves, respect that for the rest of the session.
-  useEffect(() => {
-    if (!touchedRef.current && merged.length > 0) setOpen(true)
-  }, [merged.length])
 
   useEffect(() => {
     if (!import.meta.env.DEV) return
@@ -646,7 +616,16 @@ function HistoryImageGallery({
       e.dataTransfer.setData('text/plain', img.fileName || 'image')
       e.dataTransfer.effectAllowed = 'copy'
     } catch { /* older browsers */ }
+    // Get out of the way so the slot behind can take the drop. Deferred: hiding
+    // the drag source inside dragstart cancels the drag in Chrome. A drag that
+    // landed nowhere brings the popup back.
+    e.currentTarget.addEventListener('dragend', (end) => {
+      setDragging(false)
+      if (end.dataTransfer.dropEffect !== 'none') setOpen(false)
+    }, { once: true })
+    setTimeout(() => setDragging(true), 0)
   }, [])
+  const pickAndNote = useMemo(() => (onPick ? (data) => { onPick(data); setPicked(data.fileName || 'image') } : undefined), [onPick])
   const toggleInfo = useCallback((key) => setInfoFor(k => (k === key ? null : key)), [])
   const [zoomImg, setZoomImg] = useState(null)
   const onZoom = useCallback((img) => setZoomImg(img), [])
@@ -668,26 +647,29 @@ function HistoryImageGallery({
   // Nothing to show AND no way to add anything — stay out of the way entirely.
   if (merged.length === 0 && stats.entries === 0 && !onAddLibraryImages) return null
 
-  const toggle = () => { touchedRef.current = true; setOpen(v => !v) }
+  const close = () => { setOpen(false); setInfoFor(null); setPicked('') }
 
   const shown = merged.slice(0, CAP)
   const infoImg = infoFor ? shown.find(i => i.key === infoFor) : null
 
   return (
     <div
-      style={{ marginBottom: 16, borderRadius: 10, outline: dragOver ? '2px dashed var(--pe-accent-line)' : 'none', outlineOffset: 2 }}
+      style={{ margin: '8px 0', borderRadius: 10, outline: dragOver ? '2px dashed var(--pe-accent-line)' : 'none', outlineOffset: 2 }}
       onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}
     >
-      <button
-        onClick={toggle}
-        style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--pe-ink-3)', fontSize: 13, textTransform: 'uppercase', letterSpacing: '0.5px' }}
-      >
-        <span style={{ display: 'inline-block', transition: 'transform 0.2s', transform: open ? 'rotate(90deg)' : 'rotate(0deg)' }}>▶</span>
+      <button type="button" onClick={() => setOpen(true)} style={libraryButton}>
         ♻ Reuse image ({merged.length})
       </button>
 
       {open && (
-        <div style={{ marginTop: 10, background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 10, padding: '12px 14px' }}>
+        <Modal title="Reuse image" onClose={close} hidden={dragging}>
+        <div onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}
+          style={{ minHeight: 120, borderRadius: 8, outline: dragOver ? '2px dashed var(--pe-accent-line)' : 'none' }}>
+          {(pickBlocked || picked) && (
+            <p role="status" style={{ fontSize: 13, margin: '0 0 8px', color: pickBlocked ? 'var(--pe-warn)' : 'var(--pe-ok)' }}>
+              {pickBlocked || `✓ Added ${picked}`}
+            </p>
+          )}
           {merged.length === 0 ? (
             <p style={{ fontSize: 13, color: stats.objWithBase64 > 0 ? 'var(--pe-warn)' : 'var(--pe-ink-3)', margin: 0, lineHeight: 1.6 }}>
               {stats.objWithBase64 > 0
@@ -698,16 +680,16 @@ function HistoryImageGallery({
             </p>
           ) : (<>
           <p style={{ fontSize: 13, color: 'var(--pe-ink-3)', margin: '0 0 10px', lineHeight: 1.5 }}>
-            Images used in past generations{onAddLibraryImages ? ', plus any you drag in here directly' : ''}. Drag one onto an image slot below{onPick ? ', or click it' : ''}
+            Images used in past generations{onAddLibraryImages ? ', plus any you drag in here directly' : ''}.{onPick ? ' Click one to use it, or drag it onto a slot' : ''}
             {pickHint ? ` — ${pickHint}` : ''}. Click 🔍 to view an image full size, or the <strong>i</strong> badge to read or edit its vision description.
           </p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8, maxHeight: 340, overflowY: 'auto' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8, maxHeight: '55vh', overflowY: 'auto' }}>
             {shown.map((img) => (
               <Tile key={img.key} img={img} selected={infoFor === img.key}
-                onPick={onPick} onToggleInfo={toggleInfo} onDragStart={onDragStart} onRemove={onRemoveLibraryImage} onZoom={onZoom} />
+                onPick={pickAndNote} onToggleInfo={toggleInfo} onDragStart={onDragStart} onRemove={onRemoveLibraryImage} onZoom={onZoom} />
             ))}
           </div>
-          {zoomImg && <Lightbox img={zoomImg} onClose={closeZoom} />}
+          {zoomImg && <Lightbox src={zoomImg.url} alt={zoomImg.fileName} caption={`${zoomImg.fileName} · ${roleIcon(zoomImg.role)} ${roleLabel(zoomImg.role)}`} onClose={closeZoom} />}
           {infoImg && (
             <ImageInfoPanel img={infoImg} onSaveCaption={onSaveCaption} onSaveRefImageCaption={onSaveRefImageCaption} onDescribeRefImage={onDescribeRefImage}
               onSaveLibraryCaption={onSaveLibraryCaption} onSetLibraryRole={onSetLibraryRole} onDescribeLibraryImage={onDescribeLibraryImage}
@@ -721,6 +703,7 @@ function HistoryImageGallery({
           )}
           </>)}
         </div>
+        </Modal>
       )}
     </div>
   )

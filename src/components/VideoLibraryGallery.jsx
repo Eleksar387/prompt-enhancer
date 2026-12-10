@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react'
+import Modal, { libraryButton } from './Modal'
 import { loadRefVideo, knownVideoDescription, selectSections } from '../refVideo'
 import { blobUrlToBase64 } from '../utils'
 
@@ -39,12 +40,7 @@ function VideoLibraryGallery({ items = [], imageMeta = {}, onAdd, onRemove, onPi
   const [open, setOpen] = useState(false)
   const [error, setError] = useState('')
   const [removed, setRemoved] = useState([]) // bytes of removed items, newest last, for undo
-  const touchedRef = useRef(false)
   const inputRef = useRef(null)
-
-  useEffect(() => {
-    if (!touchedRef.current && items.length > 0) setOpen(true)
-  }, [items.length])
 
   const addFiles = async (files) => {
     setError('')
@@ -68,22 +64,21 @@ function VideoLibraryGallery({ items = [], imageMeta = {}, onAdd, onRemove, onPi
   }
 
   return (
-    <div style={{ marginTop: 10 }}
+    <div style={{ marginTop: 8 }}
       onDragOver={e => e.preventDefault()}
       onDrop={e => { e.preventDefault(); e.stopPropagation(); addFiles(e.dataTransfer.files) }}>
-      <button type="button" onClick={() => { touchedRef.current = true; setOpen(v => !v) }}
-        style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--pe-ink-3)', fontSize: 13, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-        <span style={{ display: 'inline-block', transform: open ? 'rotate(90deg)' : 'rotate(0deg)' }}>▶</span>
+      <button type="button" onClick={() => setOpen(true)} style={libraryButton}>
         ♻ Reuse video ({items.length})
       </button>
       {open && (
-        <div style={{ marginTop: 10, background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 10, padding: '12px 14px' }}>
+        <Modal title="Reuse video" onClose={() => setOpen(false)}>
+        <div onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); e.stopPropagation(); addFiles(e.dataTransfer.files) }}>
           <p style={{ fontSize: 13, color: 'var(--pe-ink-3)', margin: '0 0 10px', lineHeight: 1.5 }}>
             Videos from past generations, plus saved ones (💾, kept even if the history is cleared). "Use" attaches one with its saved description.
           </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 480, overflowY: 'auto' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '55vh', overflowY: 'auto' }}>
             {items.slice(0, CAP).map(item => (
-              <VideoLibraryRow key={item.hash} item={item} imageMeta={imageMeta} onPick={onPick} onRemove={remove} />
+              <VideoLibraryRow key={item.hash} item={item} imageMeta={imageMeta} onPick={(it) => { setOpen(false); onPick(it) }} onRemove={remove} />
             ))}
           </div>
           {items.length > CAP && <p style={{ fontSize: 13, color: 'var(--pe-ink-3)', margin: '8px 0 0' }}>Showing {CAP} of {items.length}.</p>}
@@ -91,8 +86,6 @@ function VideoLibraryGallery({ items = [], imageMeta = {}, onAdd, onRemove, onPi
             style={{ marginTop: 8, width: '100%', padding: 10, borderRadius: 8, border: '1px dashed var(--pe-line)', background: 'var(--pe-surface)', color: 'var(--pe-ink-3)', fontSize: 13, cursor: 'pointer' }}>
             + Add video file(s) to the library — click or drag & drop
           </button>
-        </div>
-      )}
       {removed.length > 0 && (
         <button type="button" onClick={undoRemove}
           style={{ marginTop: 6, padding: '5px 10px', borderRadius: 6, border: '1px solid var(--pe-line)', background: 'var(--pe-surface)', color: 'var(--pe-ink-2)', fontSize: 13, cursor: 'pointer' }}>
@@ -100,6 +93,9 @@ function VideoLibraryGallery({ items = [], imageMeta = {}, onAdd, onRemove, onPi
         </button>
       )}
       {error && <div style={{ fontSize: 13, color: 'var(--pe-danger)', marginTop: 6 }}>{error}</div>}
+        </div>
+        </Modal>
+      )}
       <input ref={inputRef} type="file" accept="video/*" multiple aria-label="Video library files" style={{ display: 'none' }}
         onChange={e => { addFiles(e.target.files); e.target.value = '' }} />
     </div>

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Hint from './Hint'
 import { normalizeRefModFile, REF_MOD_ROLE_IDS } from '../refmods'
 import { MINIMAX_H3_REF_ROLES } from '../constants'
 import { btn } from '../utils'
@@ -109,9 +110,7 @@ export default function RefModPanel({
     <div style={{ marginBottom: 18 }}>
       <label style={lbl}>
         RefMods{' '}
-        <span style={lblNote}>
-          {hint || '(activate the RefMods this generation loads — they have no trigger word; they load purely via file + strength)'}
-        </span>
+        {hint ? <span style={lblNote}>{hint}</span> : <Hint>Activate the RefMods this generation loads — they have no trigger word; they load purely via file + strength.</Hint>}
       </label>
 
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'flex-start' }}>

@@ -7,13 +7,15 @@ import { numberSubjects } from '../manualH3'
 import { hasDragImage, takeDragImage, resolveDragImage } from '../imageDrag'
 import VoiceLibraryGallery from './VoiceLibraryGallery'
 import RefVideoBlock from './RefVideoBlock'
+import { addSlot } from './Modal'
 
 const MAX_IMAGES = 6
 const MAX_DIM = 1536
 const MAX_AUDIO_BYTES = 10 * 1024 * 1024
 const MAX_AUDIOS = 2   // H3's audio input: ref_audio_0 / ref_audio_1
 
-const lbl = { fontSize: 13, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.5px' }
+const cardLbl = { fontSize: 12, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 2 }
+const cardGrid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 6 }
 const miniSel = { background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 6, padding: '5px 8px', color: 'var(--pe-ink)', fontSize: 13.5, outline: 'none', cursor: 'pointer' }
 const noteInput = { width: '100%', boxSizing: 'border-box', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 6, padding: '6px 9px', color: 'var(--pe-ink)', fontSize: 13.5, outline: 'none' }
 
@@ -175,6 +177,7 @@ function MinimaxRefPanel({
   voiceLibrary = [], onAddVoiceLibraryFiles = null, onRemoveVoiceLibraryItem = null,
   onRenameVoiceLibraryCharacter = null, onSaveAudioToVoiceLibrary = null,
   video = null, onVideoChange = null, videoLibraryProps = null,
+  imageLibrary = null,  // the image library button, owned by App
   refModSubjects = [], // [{ key: 'refmod:<id>', label: '<Subject 1>', name }] — RefMod subjects a voice can bind to
 }) {
   const fileInputRef = useRef(null)
@@ -289,142 +292,148 @@ function MinimaxRefPanel({
 
   return (
     <div
-      style={{ marginBottom: 16, borderRadius: 10, outline: dragOver ? '2px dashed var(--pe-accent)' : '2px dashed transparent', outlineOffset: 4, transition: 'outline-color 0.15s' }}
+      style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, alignItems: 'start', marginBottom: 16, borderRadius: 10, outline: dragOver ? '2px dashed var(--pe-accent)' : '2px dashed transparent', outlineOffset: 4, transition: 'outline-color 0.15s' }}
       onDrop={onDrop}
       onDragOver={onDragOver}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragOver(false) }}
     >
-      <label style={lbl}>
-        Reference Images <span style={{ color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0 }}>(up to {MAX_IMAGES} — each with a role and preservation strength{images.length < MAX_IMAGES ? '; drag from history to add' : ''})</span>
-      </label>
+      <div style={{ order: 0, minWidth: 0 }}>
+        <div
+          onClick={() => images.length < MAX_IMAGES && fileInputRef.current?.click()}
+          title="Up to 6 images, each with a role and preservation strength. Click, or drag a file here."
+          style={{ ...addSlot, cursor: images.length < MAX_IMAGES ? 'pointer' : 'default' }}
+        >
+          {images.length < MAX_IMAGES ? '+ Image' : 'Images'} ({images.length}/{MAX_IMAGES})
+        </div>
+        {imageLibrary}
+      </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ order: 1, gridColumn: '1 / -1', display: images.length ? 'flex' : 'none', flexDirection: 'column', gap: 8 }}>
         {images.map((im, i) => (
-          <div key={im.id} style={{ padding: '12px 14px', background: 'var(--pe-surface)', border: '1px solid var(--pe-accent-line)', borderRadius: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 10 }}>
-              <img src={im.previewUrl} alt="ref" style={{ width: 72, height: 56, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--pe-line)', flexShrink: 0 }} />
-              <div style={{ flex: 1, fontSize: 13.5, color: 'var(--pe-ink-3)' }}>
-                Image {i + 1} · <span style={{ color: 'var(--pe-ink-3)' }}>{im.fileName}</span>
-                {manualMode && (
-                  <span style={{ marginLeft: 8, fontSize: 12.5, color: 'var(--pe-accent-ink)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
-                    {numberedEntries[i]?.subjectM != null
-                      ? `→ <Subject ${numberedEntries[i].subjectM}> (<Picture ${numberedEntries[i].pictureN}>)`
-                      : `→ <Picture ${numberedEntries[i]?.pictureN}> only — no Subject (Pose/Composition)`}
-                  </span>
-                )}
+          <div key={im.id} style={{ padding: 10, background: 'var(--pe-surface)', border: '1px solid var(--pe-accent-line)', borderRadius: 8, display: 'flex', gap: 10 }}>
+            <img src={im.previewUrl} alt="ref" style={{ width: 84, height: 84, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--pe-line)', flexShrink: 0 }} />
+            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ flex: 1, minWidth: 0, fontSize: 13, color: 'var(--pe-ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={im.fileName}>
+                  Image {i + 1} · {im.fileName}
+                </div>
+                <button onClick={() => removeImage(im.id)} aria-label={`Remove image ${i + 1}`} title="Remove" style={{ padding: '2px 9px', borderRadius: 6, border: '1px solid var(--pe-danger-line)', background: 'var(--pe-danger-bg)', color: 'var(--pe-danger)', fontSize: 13, cursor: 'pointer', flexShrink: 0 }}>✕</button>
               </div>
-              <button onClick={() => removeImage(im.id)} style={{ padding: '5px 10px', borderRadius: 6, border: '1px solid var(--pe-danger-line)', background: 'var(--pe-danger-bg)', color: 'var(--pe-danger)', fontSize: 13, cursor: 'pointer', flexShrink: 0 }}>Remove</button>
-            </div>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <div style={{ flex: '1 1 180px' }}>
-                <label style={{ fontSize: 13.5, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 4 }}>Role</label>
-                <RoleSelect value={im.role} captions={im.captions} onChange={roleId => updateImage(im.id, { role: roleId })}
-                  title={`${MINIMAX_H3_REF_ROLES.find(r => r.id === im.role)?.hint || ''}${im.captions?.[im.role]
-                    ? ' · already described for this role — the cached description will be reused'
-                    : ' · not described for this role yet — a fresh AI description will be generated'}`} />
-              </div>
-              <div style={{ flex: '1 1 180px' }}>
-                <label style={{ fontSize: 13.5, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 4 }}>Preservation</label>
-                <select style={{ ...miniSel, width: '100%' }} value={im.preserve} onChange={e => updateImage(im.id, { preserve: e.target.value })} title={MINIMAX_H3_PRESERVE_OPTIONS.find(p => p.id === im.preserve)?.hint}>
-                  {MINIMAX_H3_PRESERVE_OPTIONS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
-                </select>
-              </div>
-            </div>
-            {im.role !== 'pose_composition' && (
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
-                <div style={{ flex: '1 1 180px' }}>
-                  <label style={{ fontSize: 13.5, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 4 }}>LoRA <span style={{ opacity: 0.6 }}>(from the active ones above)</span></label>
-                  <select style={{ ...miniSel, width: '100%' }} value={im.loraId || ''} onChange={e => updateImage(im.id, { loraId: e.target.value || null })}>
-                    <option value="">— none —</option>
-                    {loraChoices.map(l => <option key={l.id} value={l.id}>{loraLabel(l)}</option>)}
+              {manualMode && (
+                <div style={{ fontSize: 12.5, color: 'var(--pe-accent-ink)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
+                  {numberedEntries[i]?.subjectM != null
+                    ? `→ <Subject ${numberedEntries[i].subjectM}> (<Picture ${numberedEntries[i].pictureN}>)`
+                    : `→ <Picture ${numberedEntries[i]?.pictureN}> only — no Subject (Pose/Composition)`}
+                </div>
+              )}
+              <div style={cardGrid}>
+                <div>
+                  <label style={cardLbl}>Role</label>
+                  <RoleSelect value={im.role} captions={im.captions} onChange={roleId => updateImage(im.id, { role: roleId })}
+                    title={`${MINIMAX_H3_REF_ROLES.find(r => r.id === im.role)?.hint || ''}${im.captions?.[im.role]
+                      ? ' · already described for this role — the cached description will be reused'
+                      : ' · not described for this role yet — a fresh AI description will be generated'}`} />
+                </div>
+                <div>
+                  <label style={cardLbl}>Preservation</label>
+                  <select style={{ ...miniSel, width: '100%' }} value={im.preserve} onChange={e => updateImage(im.id, { preserve: e.target.value })} title={MINIMAX_H3_PRESERVE_OPTIONS.find(p => p.id === im.preserve)?.hint}>
+                    {MINIMAX_H3_PRESERVE_OPTIONS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
                   </select>
                 </div>
-                {im.loraId && (
-                  <div style={{ width: 100 }}>
-                    <label style={{ fontSize: 13.5, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 4 }}>Strength</label>
-                    <input
-                      type="number" step="0.05" min="-2" max="2"
-                      value={im.loraStrength ?? ''}
-                      placeholder={`${loraChoices.find(l => l.id === im.loraId)?.strength ?? 1}`}
-                      title={`Override this LoRA's strength for this image only (library default: ${loraChoices.find(l => l.id === im.loraId)?.strength ?? 1}). Leave blank to use the default.`}
-                      onChange={e => updateImage(im.id, { loraStrength: e.target.value === '' ? null : Number(e.target.value) })}
-                      style={{ ...noteInput }}
-                    />
-                  </div>
+                {im.role !== 'pose_composition' && (
+                  <>
+                    <div>
+                      <label style={cardLbl} title="One of the LoRAs activated under LoRA triggers">LoRA</label>
+                      <select style={{ ...miniSel, width: '100%' }} value={im.loraId || ''} onChange={e => updateImage(im.id, { loraId: e.target.value || null })}>
+                        <option value="">— none —</option>
+                        {loraChoices.map(l => <option key={l.id} value={l.id}>{loraLabel(l)}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label style={cardLbl}>Voice</label>
+                      <select
+                        style={{ ...miniSel, width: '100%' }}
+                        value={audios.find(a => a.subjectRef === im.hash)?.id || ''}
+                        onChange={e => setImageVoice(im.hash, e.target.value)}
+                      >
+                        <option value="">— none —</option>
+                        {audios.map((a, ai) => <option key={a.id} value={a.id}>Audio {ai + 1} · {a.fileName}</option>)}
+                      </select>
+                    </div>
+                    {im.loraId && (
+                      <div>
+                        <label style={cardLbl}>LoRA strength</label>
+                        <input
+                          type="number" step="0.05" min="-2" max="2"
+                          value={im.loraStrength ?? ''}
+                          placeholder={`${loraChoices.find(l => l.id === im.loraId)?.strength ?? 1}`}
+                          title={`Override this LoRA's strength for this image only (library default: ${loraChoices.find(l => l.id === im.loraId)?.strength ?? 1}). Leave blank to use the default.`}
+                          onChange={e => updateImage(im.id, { loraStrength: e.target.value === '' ? null : Number(e.target.value) })}
+                          style={noteInput}
+                        />
+                      </div>
+                    )}
+                  </>
                 )}
-                <div style={{ flex: '1 1 180px' }}>
-                  <label style={{ fontSize: 13.5, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 4 }}>Voice</label>
-                  <select
-                    style={{ ...miniSel, width: '100%' }}
-                    value={audios.find(a => a.subjectRef === im.hash)?.id || ''}
-                    onChange={e => setImageVoice(im.hash, e.target.value)}
-                  >
-                    <option value="">— none —</option>
-                    {audios.map((a, ai) => <option key={a.id} value={a.id}>Audio {ai + 1} · {a.fileName}</option>)}
-                  </select>
-                </div>
               </div>
-            )}
-            <div style={{ marginTop: 10 }}>
-              <label style={{ fontSize: 13.5, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 4 }}>
-                Timeline anchor (Add Guide) <span style={{ color: 'var(--pe-ink-3)' }}>(optional — only used by ✍ Manual mode / ✍ Manual Prompt, ignored by the AI writer)</span>
-              </label>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <div style={{ display: 'flex', gap: 6 }}>
                 <input
-                  type="number" min={0} step={0.1} value={im.atSeconds ?? ''} placeholder="not anchored"
-                  title="Add Guide timeline anchor — the second where this image's composition should be reached. Leave blank for a plain reference."
-                  onChange={e => updateImage(im.id, { atSeconds: e.target.value === '' ? null : Number(e.target.value) })}
-                  style={{ ...noteInput, width: 90 }}
+                  style={{ ...noteInput, flex: 1, minWidth: 0 }} value={im.note || ''} aria-label="Note"
+                  onChange={e => updateImage(im.id, { note: e.target.value })}
+                  title={manualMode
+                    ? 'What this reference contributes, in a few words — e.g. "her face, hair and build" — used verbatim in the assembled prompt'
+                    : 'How to use this reference — e.g. "same coat, make it red" or "this is the antagonist"'}
+                  placeholder={manualMode ? 'Note: what this contributes (used verbatim)' : 'Note: how to use this reference'}
                 />
-                {im.atSeconds != null && <span style={{ fontSize: 12, color: 'var(--pe-ink-3)' }}>s into the video</span>}
+                <input
+                  type="number" min={0} step={0.1} value={im.atSeconds ?? ''} placeholder="anchor s" aria-label="Timeline anchor in seconds"
+                  title="Timeline anchor (Add Guide): the second where this image's composition should be reached. Only used by ✍ Manual mode / ✍ Manual Prompt, ignored by the AI writer. Leave blank for a plain reference."
+                  onChange={e => updateImage(im.id, { atSeconds: e.target.value === '' ? null : Number(e.target.value) })}
+                  style={{ ...noteInput, width: 112, flexShrink: 0 }}
+                />
               </div>
-            </div>
-            <div style={{ marginTop: 10 }}>
-              <label style={{ fontSize: 13.5, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 4 }}>Note <span style={{ color: 'var(--pe-ink-3)' }}>(optional)</span></label>
-              <input
-                style={noteInput} value={im.note || ''}
-                onChange={e => updateImage(im.id, { note: e.target.value })}
-                placeholder={manualMode
-                  ? 'What this reference contributes, in a few words — e.g. "her face, hair and build" — used verbatim in the assembled prompt'
-                  : 'How to use this reference — e.g. "same coat, make it red" or "this is the antagonist"'}
-              />
             </div>
           </div>
         ))}
-
-        {images.length < MAX_IMAGES && (
-          <div
-            onClick={() => fileInputRef.current?.click()}
-            style={{ padding: '16px', borderRadius: 8, border: '1px dashed var(--pe-line)', background: 'var(--pe-rail)', textAlign: 'center', cursor: 'pointer', transition: 'border-color 0.15s, background 0.15s' }}
-            onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--pe-accent)'; e.currentTarget.style.background = 'var(--pe-rail)' }}
-            onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--pe-line)'; e.currentTarget.style.background = 'var(--pe-rail)' }}
-          >
-            <div style={{ fontSize: 13, color: 'var(--pe-ink-3)' }}>+ Add reference image ({images.length}/{MAX_IMAGES})</div>
-            <div style={{ fontSize: 13, color: 'var(--pe-line)', marginTop: 3 }}>Click or drag & drop — JPG, PNG, WebP</div>
-          </div>
-        )}
       </div>
 
       {warnings.length > 0 && (
-        <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <div style={{ order: 1, gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 4 }}>
           {warnings.map((w, i) => (
             <div key={i} style={{ fontSize: 13, color: 'var(--pe-warn)', lineHeight: 1.5 }}>⚠ {w}</div>
           ))}
         </div>
       )}
 
-      {onVideoChange && <RefVideoBlock video={video} onChange={onVideoChange} manualMode={manualMode} library={videoLibraryProps} />}
+      {onVideoChange ? <RefVideoBlock video={video} onChange={onVideoChange} manualMode={manualMode} library={videoLibraryProps} /> : <div style={{ order: 0 }} />}
 
-      <label style={{ ...lbl, marginTop: 16 }}>
-        Voice-Timbre Reference{audios.length > 1 ? 's' : ''} <span style={{ color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0 }}>(optional — up to {MAX_AUDIOS}, one per speaking subject; a few seconds of speech each, guides mouth/breath rhythm, not the final audio)</span>
-      </label>
+      <div style={{ order: 0, minWidth: 0 }}>
+        <div
+          onClick={() => audios.length < MAX_AUDIOS && audioInputRef.current?.click()}
+          onDrop={onAudioDrop} onDragOver={e => e.preventDefault()}
+          title={`Optional — up to ${MAX_AUDIOS} voice-timbre references, one per speaking subject; a few seconds of speech each (MP3, WAV, M4A, ≤10 MB). Guides mouth and breath rhythm, not the final audio.`}
+          style={{ ...addSlot, cursor: audios.length < MAX_AUDIOS ? 'pointer' : 'default' }}
+        >
+          {audios.length < MAX_AUDIOS ? '+ Voice' : 'Voices'} ({audios.length}/{MAX_AUDIOS})
+        </div>
+        <VoiceLibraryGallery
+          library={voiceLibrary}
+          onAddFiles={onAddVoiceLibraryFiles}
+          onRemove={onRemoveVoiceLibraryItem}
+          onRename={onRenameVoiceLibraryCharacter}
+          onPick={pickFromVoiceLibrary}
+          pickDisabled={audios.length >= MAX_AUDIOS}
+          pickHint="click to add as a new voice reference"
+        />
+      </div>
+
       {audios.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: audios.length < MAX_AUDIOS ? 8 : 0 }}>
+        <div style={{ order: 3, gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 8 }}>
           {audios.map((a, i) => (
             <div key={a.id || i} style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 14px', background: 'var(--pe-surface)', border: '1px solid var(--pe-accent-line)', borderRadius: 8 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                 <span style={{ fontSize: 16 }}>🎙</span>
-                <div style={{ flex: 1, fontSize: 13.5, color: 'var(--pe-ink-3)' }}>Audio {i + 1} · <span style={{ color: 'var(--pe-ink-3)' }}>{a.fileName}</span></div>
+                <div title={a.fileName} style={{ flex: '1 1 160px', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 13.5, color: 'var(--pe-ink-3)' }}>Audio {i + 1} · <span style={{ color: 'var(--pe-ink-3)' }}>{a.fileName}</span></div>
                 {onSaveAudioToVoiceLibrary && (
                   <button onClick={() => saveAudioToLibrary(a)} title="Save this sample to the voice library, for reuse in other generations"
                     style={{ padding: '5px 10px', borderRadius: 6, border: '1px solid var(--pe-accent-line)', background: 'var(--pe-accent-bg)', color: 'var(--pe-accent-ink)', fontSize: 13, cursor: 'pointer', flexShrink: 0 }}>
@@ -453,7 +462,7 @@ function MinimaxRefPanel({
         </div>
       )}
       {refModSubjects.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 8 }}>
+        <div style={{ order: 3, gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 6 }}>
           {refModSubjects.map(rm => (
             <div key={rm.key} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 13.5, color: 'var(--pe-ink-3)' }}>RefMod {rm.label}{rm.name ? ` · ${rm.name}` : ''} — Voice</span>
@@ -466,29 +475,7 @@ function MinimaxRefPanel({
           ))}
         </div>
       )}
-      {audios.length < MAX_AUDIOS && (
-        <div
-          onClick={() => audioInputRef.current?.click()}
-          onDrop={onAudioDrop} onDragOver={e => e.preventDefault()}
-          style={{ padding: '14px', borderRadius: 8, border: '1px dashed var(--pe-line)', background: 'var(--pe-rail)', textAlign: 'center', cursor: 'pointer' }}
-          onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--pe-accent)'; e.currentTarget.style.background = 'var(--pe-rail)' }}
-          onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--pe-line)'; e.currentTarget.style.background = 'var(--pe-rail)' }}
-        >
-          <div style={{ fontSize: 13, color: 'var(--pe-ink-3)' }}>+ Add voice reference ({audios.length}/{MAX_AUDIOS})</div>
-          <div style={{ fontSize: 13, color: 'var(--pe-line)', marginTop: 3 }}>Click or drag & drop — MP3, WAV, M4A · ≤10 MB</div>
-        </div>
-      )}
-      {audioError && <div style={{ fontSize: 13, color: 'var(--pe-danger)', marginTop: 6, lineHeight: 1.5 }}>{audioError}</div>}
-
-      <VoiceLibraryGallery
-        library={voiceLibrary}
-        onAddFiles={onAddVoiceLibraryFiles}
-        onRemove={onRemoveVoiceLibraryItem}
-        onRename={onRenameVoiceLibraryCharacter}
-        onPick={pickFromVoiceLibrary}
-        pickDisabled={audios.length >= MAX_AUDIOS}
-        pickHint="click to add as a new voice reference"
-      />
+      {audioError && <div style={{ order: 3, gridColumn: '1 / -1', fontSize: 13, color: 'var(--pe-danger)', lineHeight: 1.5 }}>{audioError}</div>}
 
       <input ref={fileInputRef} type="file" accept="image/*" onChange={onFileChange} style={{ display: 'none' }} />
       <input ref={audioInputRef} type="file" accept="audio/*" onChange={onAudioFileChange} style={{ display: 'none' }} />
