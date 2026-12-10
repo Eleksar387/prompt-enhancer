@@ -13,10 +13,11 @@ export function parseH3Sections(text) {
   let m
   LABEL_RE.lastIndex = 0
   while ((m = LABEL_RE.exec(src))) marks.push({ key: m[1].toLowerCase(), at: m.index, bodyAt: m.index + m[0].length })
-  const out = { detailed: '', soundscape: '', music: '' }
+  const out = { definitions: '', detailed: '', soundscape: '', music: '' }
   marks.forEach((mk, i) => {
     const body = src.slice(mk.bodyAt, i + 1 < marks.length ? marks[i + 1].at : src.length).trim()
-    if (mk.key === 'detailed_description' || mk.key === 'integrated_multimodal_description') out.detailed = body
+    if (mk.key === 'subject_definitions') out.definitions = body
+    else if (mk.key === 'detailed_description' || mk.key === 'integrated_multimodal_description') out.detailed = body
     else if (mk.key === 'overall_soundscape') out.soundscape = /^n\/?a\.?$/i.test(body) ? '' : body
     else if (mk.key === 'non_diegetic_music') out.music = /^n\/?a\.?$/i.test(body) ? '' : body
   })
@@ -29,6 +30,23 @@ const SHOT_RE = /\[Shot\s+(\d+)\]\s*(?:\(\s*([\d.]+)\s*[–—-]\s*([\d.]+)\s*s?
 // the connective the writer leaves at the end of a shot before the next marker
 const TRAILING_CUT_RE = /\s*(?:At\s+[\d:.]+\s*s?,?\s*)?(?:the\s+)?(?:(?:camera|shot|scene)\s+)?(?:cuts?|switch(?:es)?|changes?|moves?|jumps?)\s+to\s*$|\s*At\s+[\d:.]+\s*s?,?\s*$/i
 const LEADING_RE = /^(?:[,:;\s]+|At\s+[\d:.]+\s*s?,\s*)+/i
+
+/**
+ * `<Subject M>` → source picture number, read from the writer's own definition lines
+ * (`<Subject 1> is … from <Picture 2>`). The writers number subjects differently (the craft-rules
+ * one gives Location / Style no Subject), so the text is the only reliable source. A defined
+ * subject with no picture (a RefMod) maps to null; a folded one takes its first picture.
+ */
+export function subjectPictures(definitions) {
+  const out = new Map()
+  for (const line of String(definitions || '').split('\n')) {
+    const m = line.match(/^\W*<Subject\s*(\d+)>(.*)$/)
+    if (!m) continue
+    const pic = m[2].match(/<Picture\s*(\d+)>/)
+    out.set(Number(m[1]), pic ? Number(pic[1]) : null)
+  }
+  return out
+}
 
 /**
  * Text before `[Shot 1]` is the global paragraph; each `[Shot N] (a–bs)` block is a shot.

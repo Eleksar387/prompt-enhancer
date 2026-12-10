@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Hint from './Hint'
 import { normalizeRefModFile, REF_MOD_ROLE_IDS } from '../refmods'
 import { MINIMAX_H3_REF_ROLES } from '../constants'
 import { btn } from '../utils'
@@ -16,11 +17,6 @@ import { shrinkToJpeg } from '../utils'
 // row, the per-chip subject field (who a note describes), Manage CRUD, and
 // the ComfyUI scan → checklist → import flow — mirrors it closely.
 
-const lbl = {
-  fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block',
-  marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em',
-}
-const lblNote = { color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0, fontWeight: 400 }
 const field = (extra = {}) => ({
   background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 6,
   padding: '6px 10px', color: 'var(--pe-ink)', fontSize: 13, outline: 'none',
@@ -106,12 +102,10 @@ export default function RefModPanel({
   }
 
   return (
-    <div style={{ marginBottom: 18 }}>
-      <label style={lbl}>
+    <div className="mb-18">
+      <label className="label-section">
         RefMods{' '}
-        <span style={lblNote}>
-          {hint || '(activate the RefMods this generation loads — they have no trigger word; they load purely via file + strength)'}
-        </span>
+        {hint ? <span className="label-aside-regular">{hint}</span> : <Hint>Activate the RefMods this generation loads — they have no trigger word; they load purely via file + strength.</Hint>}
       </label>
 
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'flex-start' }}>
@@ -132,16 +126,16 @@ export default function RefModPanel({
                   disabled={!editable}
                   placeholder="which character/subject?"
                   title="Name of the character or subject this RefMod's note describes — only needed once more than one is relevant at the same time"
-                  style={field({ fontSize: 11.5, padding: '3px 7px', width: 112 })}
+                  className="input-tiny"
                 />
               )}
             </div>
           )
         })}
         {refMods.length === 0 && (
-          <span style={{ fontSize: 13, color: 'var(--pe-ink-3)' }}>No RefMods yet.</span>
+          <span className="note">No RefMods yet.</span>
         )}
-        <span aria-hidden="true" style={{ width: 1, alignSelf: 'stretch', background: 'var(--pe-line)', margin: '0 4px' }} />
+        <span aria-hidden="true" className="divider-v" />
         <button type="button" onClick={() => setOpen(v => !v)} style={pill('var(--pe-ink-2)', '--pe-line')}>
           {open ? 'Done' : 'Manage'}
         </button>
@@ -160,18 +154,18 @@ export default function RefModPanel({
           {refMods.map(r => (
             <div key={r.id} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 10 }}>
               <div style={{ flex: '1 1 130px' }}>
-                <label style={{ ...lbl, marginBottom: 4, fontSize: 12 }}>Name</label>
+                <label className="label-mini">Name</label>
                 <input value={r.name} onChange={e => patch(r.id, { name: e.target.value })}
-                  placeholder="e.g. Chrome Visor" style={field({ width: '100%' })} />
+                  placeholder="e.g. Chrome Visor" className="input-compact" />
               </div>
               <div style={{ flex: '1 1 200px' }}>
-                <label style={{ ...lbl, marginBottom: 4, fontSize: 12 }}>What it represents</label>
+                <label className="label-mini">What it represents</label>
                 <input value={r.note} onChange={e => patch(r.id, { note: e.target.value })}
-                  placeholder="e.g. chrome visor helmet look — tells the writer what to describe" style={field({ width: '100%' })} />
+                  placeholder="e.g. chrome visor helmet look — tells the writer what to describe" className="input-compact" />
               </div>
               <div style={{ flex: '1 1 100%' }}>
-                <label style={{ ...lbl, marginBottom: 4, fontSize: 12 }}>
-                  Visible look <span style={lblNote}>(what the writer describes — face, build, clothing, setting)</span>
+                <label className="label-mini">
+                  Visible look <span className="label-aside-regular">(what the writer describes — face, build, clothing, setting)</span>
                 </label>
                 <textarea value={r.description || ''} onChange={e => patch(r.id, { description: e.target.value })}
                   rows={3} spellCheck={false}
@@ -181,7 +175,7 @@ export default function RefModPanel({
                   <div style={{ marginTop: 4, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     <label style={{ ...pill('var(--pe-ink-2)', '--pe-line'), display: 'inline-block', opacity: descBusy ? 0.6 : 1 }}>
                       {descBusy === r.id ? '👁 Describing…' : '👁 Describe from image'}
-                      <input type="file" accept="image/*" disabled={descBusy !== null} style={{ display: 'none' }}
+                      <input type="file" accept="image/*" disabled={descBusy !== null} className="hidden"
                         onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; describeFrom(r, f) }} />
                     </label>
                     <span style={{ fontSize: 12, color: 'var(--pe-ink-3)' }}>one-off — the image is not stored, only the text</span>
@@ -190,32 +184,32 @@ export default function RefModPanel({
                 )}
               </div>
               <div style={{ flex: '1 1 100%', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <div style={{ flex: '1 1 260px' }}>
-                  <label style={{ ...lbl, marginBottom: 4, fontSize: 12 }}>ComfyUI RefMod</label>
+                <div className="col-wide">
+                  <label className="label-mini">ComfyUI RefMod</label>
                   <input value={r.file || ''} onChange={e => patch(r.id, { file: e.target.value })}
                     placeholder="optional — name as ComfyUI's RefMod loader lists it" spellCheck={false}
                     title="Name as ComfyUI's MiniMaxH3RefModsLoader lists it (no .safetensors extension) — used only to flag a file you've already imported."
-                    style={field({ width: '100%', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' })} />
+                    className="input-mono" />
                 </div>
                 <div style={{ width: 150 }}>
-                  <label style={{ ...lbl, marginBottom: 4, fontSize: 12 }}>Stands for</label>
+                  <label className="label-mini">Stands for</label>
                   <select value={r.role || 'subject_identity'} onChange={e => patch(r.id, { role: e.target.value })}
                     title="What this RefMod is, as an H3 reference role — sets the role and preservation in the Ref2VA reference line"
-                    style={field({ width: '100%' })}>
+                    className="input-compact">
                     {REF_MOD_ROLE_IDS.map(id => <option key={id} value={id}>{MINIMAX_H3_REF_ROLES.find(x => x.id === id)?.label || id}</option>)}
                   </select>
                 </div>
                 <div style={{ width: 90 }}>
-                  <label style={{ ...lbl, marginBottom: 4, fontSize: 12 }}>Strength</label>
+                  <label className="label-mini">Strength</label>
                   <input type="number" step="0.01" min="0" max="1" value={r.strength ?? 1}
                     onChange={e => patch(r.id, { strength: e.target.value === '' ? 1 : Number(e.target.value) })}
-                    style={field({ width: '100%' })} />
+                    className="input-compact" />
                 </div>
               </div>
               <button type="button" onClick={() => remove(r.id)} style={pill('var(--pe-danger)', '--pe-danger-line')}>✕</button>
             </div>
           ))}
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div className="row-center">
             <button type="button" onClick={add} style={pill('var(--pe-accent-ink)', '--pe-accent-line')}>+ Add RefMod</button>
             {comfyUrl && (
               <button type="button" onClick={runScan} disabled={scanState === 'loading'}
@@ -231,13 +225,13 @@ export default function RefModPanel({
           {candidates !== null && (
             <div style={{ marginTop: 10, border: '1px solid var(--pe-line)', borderRadius: 8, padding: 10 }}>
               {candidates.length === 0 ? (
-                <div style={{ fontSize: 13, color: 'var(--pe-ink-3)' }}>
+                <div className="note">
                   No new RefMod files found on ComfyUI — everything it reports is already in your library.
                 </div>
               ) : (
                 <>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                    <span style={{ fontSize: 12.5, color: 'var(--pe-ink-3)' }}>{candidates.length} new file(s) found</span>
+                    <span className="note-sm">{candidates.length} new file(s) found</span>
                     <button type="button" onClick={() => setChecked(checked.size ? new Set() : new Set(candidates))}
                       style={{ fontSize: 12, color: 'var(--pe-accent-ink)', background: 'none', border: 'none', cursor: 'pointer' }}>
                       {checked.size ? 'Select none' : 'Select all'}

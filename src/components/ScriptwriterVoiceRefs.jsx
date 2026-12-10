@@ -19,11 +19,6 @@ const lbl = {
   fontSize: 13.5, color: 'var(--pe-ink-3)', textTransform: 'uppercase',
   letterSpacing: '0.5px', display: 'block', marginBottom: 6,
 }
-const lblNote = { color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0 }
-const sel = {
-  background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 6,
-  padding: '5px 7px', color: 'var(--pe-ink)', fontSize: 12.5, outline: 'none', fontFamily: 'inherit',
-}
 
 export default function ScriptwriterVoiceRefs({
   voices = [], editable, busy, max = 6, characters = [], refModSpeakers = [], onAdd, onRemove, onCharacter,
@@ -43,14 +38,14 @@ export default function ScriptwriterVoiceRefs({
   if (!editable) {
     return (
       <details style={{ marginBottom: 16, background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 10, padding: '10px 14px' }}>
-        <summary style={{ fontSize: 13, color: 'var(--pe-ink-3)', cursor: 'pointer' }}>
+        <summary className="summary-note">
           Voice references ({voices.length})
         </summary>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}>
           {voices.map((v, i) => (
-            <div key={v.id || i} style={{ fontSize: 12.5, color: 'var(--pe-ink-3)' }}>
+            <div key={v.id || i} className="note-sm">
               Audio {i + 1} · {v.fileName}
-              <span style={{ color: 'var(--pe-ink-3)' }}>
+              <span className="text-muted">
                 {' — '}{nameOf(v.characterId) || 'any speaker'}
               </span>
             </div>
@@ -115,7 +110,7 @@ export default function ScriptwriterVoiceRefs({
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragOver(false) }}
     >
       <label style={lbl}>
-        Voice References <span style={lblNote}>(optional — a few seconds of speech per character; guides timbre and delivery, never the words)</span>
+        Voice References <span className="label-aside">(optional — a few seconds of speech per character; guides timbre and delivery, never the words)</span>
       </label>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -125,7 +120,7 @@ export default function ScriptwriterVoiceRefs({
               <span style={{ fontSize: 13.5, color: 'var(--pe-ink-3)', flexShrink: 0 }}>Audio {i + 1}</span>
               <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: 'var(--pe-ink-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.fileName}</span>
               <select
-                style={{ ...sel, flexShrink: 0, maxWidth: 180 }}
+                className="select-mini" style={{ flexShrink: 0, maxWidth: 180 }}
                 value={v.characterId || ''}
                 disabled={busy}
                 title={characters.length ? 'Which character speaks with this voice' : 'The cast appears once the script has been written'}
@@ -173,7 +168,7 @@ export default function ScriptwriterVoiceRefs({
         pickHint="click to add as a new voice reference"
       />
 
-      <input ref={inputRef} type="file" accept="audio/*" style={{ display: 'none' }}
+      <input ref={inputRef} type="file" accept="audio/*" className="hidden"
         onChange={(e) => { take(e.target.files?.[0]); e.target.value = '' }} />
     </div>
   )

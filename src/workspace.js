@@ -14,6 +14,7 @@
 // Everything in this file is pure — no React, no DOM — so it is unit-testable and
 // the round trip can be asserted directly.
 
+import { refVideoToSnap, refVideoFromSnap } from './refVideo'
 import { TARGETS, DEFAULT_SPOKEN_LANG, MINIMAX_H3_REF_ROLES, caps, normalizeRole } from './constants'
 import { imageHash, presetById } from './utils'
 
@@ -176,6 +177,8 @@ export const WORKSPACE_FIELDS = [
     to: w => refImagesToSnap(w.refImages) },
   { snap: 'refAudio', state: 'refAudios', when: hasRefAudio, empty: null, fallback: [],
     to: w => refAudiosToSnap(w.refAudios) },
+  { snap: 'refVideo', state: 'refVideo', when: hasRefAudio, empty: null, fallback: null,
+    to: w => refVideoToSnap(w.refVideo), from: v => refVideoFromSnap(v) },
 ]
 
 // `refImages` needs an id generator, which a pure module cannot have — the caller
@@ -250,14 +253,14 @@ export function hasRequiredImages(w) {
     case 'firstlast':    return !!(w.firstImg && w.lastImg)
     case 'firstmidlast': return !!(w.firstImg && w.midImg && w.lastImg)
     case 'last':         return !!w.firstImg
-    case 'ref':          return (w.refImages || []).length > 0
+    case 'ref':          return (w.refImages || []).length > 0 || !!w.refVideo
     default:             return !!w.firstImg
   }
 }
 
 // Reference mode, no reference images, at least one active RefMod. (RefMods only
 // exist on targets that opt in — MiniMax H3 — so no target check is needed here.)
-export const refModOnly = (w) => w.frameMode === 'ref' && !(w.refImages || []).length
+export const refModOnly = (w) => w.frameMode === 'ref' && !(w.refImages || []).length && !w.refVideo
   && Array.isArray(w.activeRefModIds) && w.activeRefModIds.length > 0
 
 // Is there enough to generate at all? Image-first modes need their frames; every

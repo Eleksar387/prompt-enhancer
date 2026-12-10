@@ -128,13 +128,11 @@ function ImagePanel({ label, hint, onChange, presets, showTwoStage, presetNote, 
     setCroppedDims(null)
   }, [cropPos, targetRes, image])
 
-  const lbl = { fontSize: 13, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.5px' }
-
   return (
-    <div style={{ marginBottom: 16 }}>
-      <label style={lbl}>
+    <div className="mb-16">
+      <label className="label-caption">
         {label}{' '}
-        {hint && <span style={{ color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0 }}>{hint}</span>}
+        {hint && <span className="label-aside">{hint}</span>}
       </label>
 
       {image ? (
@@ -143,18 +141,18 @@ function ImagePanel({ label, hint, onChange, presets, showTwoStage, presetNote, 
             onDrop={onDrop} onDragOver={onDragOver} onDragLeave={onDragLeave}
             style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '12px 14px', background: 'var(--pe-surface)', border: `1px solid ${dragOver ? 'var(--pe-accent)' : 'var(--pe-accent-line)'}`, borderRadius: 8, transition: 'border-color 0.15s' }}>
             <img src={image.previewUrl} alt="ref" style={{ width: 72, height: 56, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--pe-line)' }} />
-            <div style={{ flex: 1, fontSize: 13.5, color: 'var(--pe-ink-3)' }}>{label} loaded · <span style={{ color: 'var(--pe-ink-3)' }}>{image.fileName}</span>{dragOver ? ' · drop to replace' : ''}</div>
+            <div className="note-grow">{label} loaded · <span className="text-muted">{image.fileName}</span>{dragOver ? ' · drop to replace' : ''}</div>
             <button onClick={removeImage} style={{ padding: '5px 10px', borderRadius: 6, border: '1px solid var(--pe-danger-line)', background: 'var(--pe-danger-bg)', color: 'var(--pe-danger)', fontSize: 13, cursor: 'pointer' }}>Remove</button>
           </div>
           <div style={{ marginTop: 8, fontSize: 13, color: 'var(--pe-ink-3)' }}>👁 Read by your Vision model at generate time, then handed to the Writer.</div>
           {onRoleChange && (
-            <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <label style={{ fontSize: 13, color: 'var(--pe-ink-3)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Role</label>
+            <div className="row-center-mt">
+              <label className="label-caps-inline">Role</label>
               <select value={roleValue} onChange={e => onRoleChange(e.target.value)}
                 style={{ fontSize: 13.5, color: 'var(--pe-ink-2)', background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 6, padding: '4px 8px' }}>
                 {IMAGE_ROLES.map(r => <option key={r.id} value={r.id}>{r.icon} {r.label}</option>)}
               </select>
-              <span style={{ fontSize: 13, color: 'var(--pe-ink-3)' }}>
+              <span className="note">
                 {imageRoleDef(roleValue).id === 'general'
                   ? 'the whole image may inform the prompt'
                   : `only ${imageRoleDef(roleValue).imageUse} is taken from this image — your description leads`}
@@ -167,7 +165,7 @@ function ImagePanel({ label, hint, onChange, presets, showTwoStage, presetNote, 
               Detected <span style={{ color: 'var(--pe-accent-ink)', fontWeight: 600 }}>{image.nativeW}×{image.nativeH}</span> · {ratioLabel(imgRatio)}
             </div>
             <div style={{ fontSize: 13.5, color: 'var(--pe-ink-3)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 8 }}>Target resolution</div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <div className="row-wrap">
               {presets.map(p => {
                 const active = targetRes === p.id
                 const rec = recommendRes(image.nativeW, image.nativeH, presets) === p.id
@@ -191,15 +189,15 @@ function ImagePanel({ label, hint, onChange, presets, showTwoStage, presetNote, 
             )}
 
             {presetNote ? (
-              <div style={{ marginTop: 12, fontSize: 13, color: 'var(--pe-ink-3)', lineHeight: 1.6 }}>{presetNote}</div>
+              <div className="note-footer">{presetNote}</div>
             ) : showTwoStage ? (
-              <div style={{ marginTop: 12, fontSize: 13, color: 'var(--pe-ink-3)', lineHeight: 1.6 }}>
-                <span style={{ color: 'var(--pe-ink-3)' }}>Two-stage render workflow:</span> Stage 1 at{' '}
-                <span style={{ color: 'var(--pe-accent-ink)' }}>{halfW}×{halfH}</span> (half-res), then 2× upscale with LTXVUpscale to{' '}
-                <span style={{ color: 'var(--pe-accent-ink)' }}>{selPreset.w}×{selPreset.h}</span>. Dimensions must be divisible by 32.
+              <div className="note-footer">
+                <span className="text-muted">Two-stage render workflow:</span> Stage 1 at{' '}
+                <span className="text-accent">{halfW}×{halfH}</span> (half-res), then 2× upscale with LTXVUpscale to{' '}
+                <span className="text-accent">{selPreset.w}×{selPreset.h}</span>. Dimensions must be divisible by 32.
               </div>
             ) : (
-              <div style={{ marginTop: 12, fontSize: 13, color: 'var(--pe-ink-3)', lineHeight: 1.6 }}>
+              <div className="note-footer">
                 These presets are the model's recommended sizes — FLUX.1-dev is trained around ~1 megapixel, dimensions are multiples of 32.
               </div>
             )}
@@ -212,7 +210,7 @@ function ImagePanel({ label, hint, onChange, presets, showTwoStage, presetNote, 
               </button>
 
               {cropOpen && (
-                <div style={{ marginTop: 12 }}>
+                <div className="mt-12">
                   <div style={{ position: 'relative', borderRadius: 8, overflow: 'hidden', border: '1px solid var(--pe-line)', maxWidth: 360 }}>
                     <img src={image.previewUrl} alt="crop preview" style={{ display: 'block', width: '100%' }} />
                     {cropAxis === 'x' && (
@@ -233,7 +231,7 @@ function ImagePanel({ label, hint, onChange, presets, showTwoStage, presetNote, 
 
                   {cropAxis !== 'none' ? (
                     <div style={{ marginTop: 10 }}>
-                      <label style={{ fontSize: 13, color: 'var(--pe-ink-3)' }}>{cropAxis === 'x' ? 'Horizontal position' : 'Vertical position'}</label>
+                      <label className="note">{cropAxis === 'x' ? 'Horizontal position' : 'Vertical position'}</label>
                       <input type="range" min={0} max={1} step={0.01} value={cropPos}
                         onChange={e => setCropPos(parseFloat(e.target.value))}
                         style={{ width: '100%', maxWidth: 360, display: 'block', marginTop: 4 }} />
@@ -279,17 +277,15 @@ function ImagePanel({ label, hint, onChange, presets, showTwoStage, presetNote, 
         <div
           onClick={() => fileInputRef.current?.click()}
           onDrop={onDrop} onDragOver={onDragOver} onDragLeave={onDragLeave}
-          style={{ padding: '20px', borderRadius: 8, border: `1px dashed ${dragOver ? 'var(--pe-accent)' : 'var(--pe-line)'}`, background: dragOver ? 'var(--pe-rail)' : 'var(--pe-rail)', textAlign: 'center', cursor: 'pointer', transition: 'border-color 0.15s, background 0.15s' }}
-          onMouseEnter={e => { if (!dragOver) { e.currentTarget.style.borderColor = 'var(--pe-accent)'; e.currentTarget.style.background = 'var(--pe-rail)' } }}
-          onMouseLeave={e => { if (!dragOver) { e.currentTarget.style.borderColor = 'var(--pe-line)'; e.currentTarget.style.background = 'var(--pe-rail)' } }}
+          className={dragOver ? 'dropzone dropzone-over' : 'dropzone'}
         >
           <div style={{ fontSize: 22, marginBottom: 6 }}>🖼️</div>
-          <div style={{ fontSize: 13, color: 'var(--pe-ink-3)' }}>Click or drag &amp; drop an image{seed !== undefined ? ', or drag one from history' : ''}</div>
-          <div style={{ fontSize: 13, color: 'var(--pe-line)', marginTop: 3 }}>JPG, PNG, WebP</div>
+          <div className="note">Click or drag &amp; drop an image{seed !== undefined ? ', or drag one from history' : ''}</div>
+          <div style={{ fontSize: 13, color: 'var(--pe-ink-3)', marginTop: 3 }}>JPG, PNG, WebP</div>
         </div>
       )}
 
-      <input ref={fileInputRef} type="file" accept="image/*" onChange={onFileChange} style={{ display: 'none' }} />
+      <input ref={fileInputRef} type="file" accept="image/*" onChange={onFileChange} className="hidden" />
     </div>
   )
 }

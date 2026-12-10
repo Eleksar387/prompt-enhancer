@@ -1,3 +1,5 @@
+import { resolutionFields, selectorSize } from '../src/comfy'
+import { MINIMAX_H3_RESOLUTIONS } from '../src/constants'
 // fetchComfyLoraFiles: reading the lora file list off ComfyUI's /object_info
 // for a lora-loader node class, since ComfyUI has no dedicated "list loras"
 // endpoint. Covers both COMBO wire shapes it may report, the LoraLoader →
@@ -5,7 +7,7 @@
 // silently retried as if the class just "wasn't found".
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { fetchComfyLoraFiles, fetchComfyRefModFiles } from '../src/comfy.js'
+import { fetchComfyLoraFiles, fetchComfyRefModFiles, sendFilm } from '../src/comfy.js'
 
 describe('fetchComfyLoraFiles', () => {
   let f
@@ -99,5 +101,50 @@ describe('fetchComfyRefModFiles', () => {
       json: async () => ({ MiniMaxH3RefModsLoader: { input: { required: { mod_1: [['(none)'], {}] } } } }),
     })
     await expect(fetchComfyRefModFiles('http://127.0.0.1:8188')).resolves.toEqual([])
+  })
+})
+
+describe('sendFilm', () => {
+  const reply = (status, body) => vi.fn(async () => ({ ok: status < 400, status, json: async () => body }))
+
+  it('posts the zip with ?send=1', async () => {
+    const f = reply(200, { runId: 'r', delivered: true })
+    vi.stubGlobal('fetch', f)
+    await sendFilm(new Blob(['z']), 'http://c:8188/')
+    expect(f.mock.calls[0][0]).toBe('http://c:8188/prompt_enhancer/run_film?send=1')
+    vi.unstubAllGlobals()
+  })
+
+  it.each([
+    [403, {}, /enable-cors-header/],
+    [404, {}, /install the comfyui/],
+    [409, { error: 'No ComfyUI tab is connected.' }, /No ComfyUI tab/],
+    [413, {}, /Too large/],
+    [200, { runId: 'r', manifest: {} }, /too old/],
+  ])('explains HTTP %s', async (status, body, message) => {
+    vi.stubGlobal('fetch', reply(status, body))
+    await expect(sendFilm(new Blob(['z']), 'http://c:8188')).rejects.toThrow(message)
+    vi.unstubAllGlobals()
+  })
+
+  it('explains an unreachable server', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('failed') }))
+    await expect(sendFilm(new Blob(['z']), 'http://c:8188')).rejects.toThrow(/Network error/)
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('resolutionFields', () => {
+  it('sends the preset ratio and the typed megapixels, 0.25 when blank', () => {
+    const [land, , sq] = MINIMAX_H3_RESOLUTIONS
+    expect(resolutionFields(land, '')).toEqual({ aspectRatio: '16:9', megapixels: 0.25 })
+    expect(resolutionFields(sq, '0,56')).toEqual({ aspectRatio: '1:1', megapixels: 0.56 })
+    expect(resolutionFields(null, undefined)).toEqual({ megapixels: 0.25 })
+    expect(resolutionFields(land, '99').megapixels).toBe(16)
+  })
+
+  it('previews the size the Resolution Selector node will produce', () => {
+    expect(selectorSize(MINIMAX_H3_RESOLUTIONS[0], 0.25)).toEqual({ width: 672, height: 384 })
+    expect(selectorSize(MINIMAX_H3_RESOLUTIONS[2], 0.56)).toEqual({ width: 768, height: 768 })
   })
 })

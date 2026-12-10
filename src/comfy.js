@@ -3,18 +3,46 @@
 //  - `uploadImage` copies the app's currently-loaded input image(s) into
 //    ComfyUI's input/ folder via its own /upload/image endpoint, so they're
 //    already there ready to pick from a LoadImage node's dropdown.
-//  - `sendShot` pushes a generated prompt (plus the context it was generated
-//    with, and the input/ filenames of those images) to the Prompt Enhancer
-//    Bridge custom node pack, so a workflow can read it without copy-paste.
+//  - `sendFilm` posts an export ZIP to the Prompt Enhancer Bridge custom node
+//    pack, which fills the open workflow and queues it.
 
 import { makeLocalStore } from './localStore'
+import { aspectParts } from './constants'
 
 export const COMFY_CFG_KEY = 'prompt-enhancer-comfy-config'
-export const DEFAULT_COMFY_CFG = { url: 'http://127.0.0.1:8188', slot: 'default' }
+// `megapixels`: '' means DEFAULT_MEGAPIXELS.
+export const DEFAULT_COMFY_CFG = { url: 'http://127.0.0.1:8188', megapixels: '' }
 
 const comfyStore = makeLocalStore(COMFY_CFG_KEY, { defaults: DEFAULT_COMFY_CFG })
 export const loadComfyCfg = comfyStore.load
 export const saveComfyCfg = comfyStore.save
+
+// Small by default: renders are first of all evaluation runs.
+export const DEFAULT_MEGAPIXELS = 0.25
+export const MEGAPIXEL_PRESETS = [0.25, 0.4, 0.56, 1]
+
+// The typed value ('0,4' too) within the node's 0.1–16 range, else the default.
+export function megapixelsValue(raw) {
+  const mp = Number(String(raw ?? '').replace(',', '.'))
+  return mp > 0 ? Math.min(16, Math.max(0.1, mp)) : DEFAULT_MEGAPIXELS
+}
+
+// Same arithmetic as ComfyUI's ResolutionSelector. `multiple` is the node's own
+// setting, which stays the workflow's; 32 is what the H3 chain workflow uses.
+export function selectorSize(preset, megapixels, multiple = 32) {
+  const [w, h] = aspectParts(preset).token.split(':').map(Number)
+  const scale = Math.sqrt(megapixels * 1024 * 1024 / (w * h))
+  return { width: Math.round(w * scale / multiple) * multiple, height: Math.round(h * scale / multiple) * multiple }
+}
+
+// The manifest's per-clip resolution fields, read by the bridge pack. `preset` is
+// a MINIMAX_H3_RESOLUTIONS entry, or null when an input image sets the ratio.
+export function resolutionFields(preset, megapixels) {
+  return {
+    ...(preset ? { aspectRatio: aspectParts(preset).token } : {}),
+    megapixels: megapixelsValue(megapixels),
+  }
+}
 
 export async function uploadImage(base64, fileName, mediaType, comfyUrl) {
   const base = (comfyUrl || '').replace(/\/+$/, '')
@@ -45,38 +73,31 @@ export async function uploadImage(base64, fileName, mediaType, comfyUrl) {
   return data.name
 }
 
-// Pushes one shot into a named slot on the bridge node pack. `shot` carries
-// { positive, negative, target, duration, images:{first,mid,last,ref[]} } —
-// the image values are the filenames `uploadImage` returned, not the bytes.
-export async function sendShot(shot, comfyUrl, slot) {
+// Sends a whole export ZIP to the bridge pack, which hands it to the open ComfyUI
+// tab; that tab fills its loaded workflow and queues it.
+export async function sendFilm(zipBlob, comfyUrl) {
   const base = (comfyUrl || '').replace(/\/+$/, '')
-  const body = { ...shot, slot: slot || 'default' }
-
   let res
   try {
-    res = await fetch(`${base}/prompt_enhancer/shot`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+    res = await fetch(`${base}/prompt_enhancer/run_film?send=1`, {
+      method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: zipBlob,
     })
   } catch (e) {
     throw new Error(`Network error reaching ComfyUI at ${base}. Is it running, and started with --enable-cors-header? (${e.message})`)
   }
-  if (res.status === 404) {
-    throw new Error('ComfyUI has no /prompt_enhancer/shot route — is the comfyui-prompt-enhancer-bridge custom node pack installed, and has ComfyUI been restarted since?')
-  }
-  if (!res.ok) {
-    let msg = `HTTP ${res.status}`
-    try { const j = await res.json(); msg = j.error || msg } catch {}
-    throw new Error(`ComfyUI push failed: ${msg}`)
-  }
-  return res.json()
+  if (res.status === 403) throw new Error('ComfyUI refused the request — start it with --enable-cors-header.')
+  if (res.status === 404 || res.status === 405) throw new Error('ComfyUI has no Prompt Enhancer Bridge route — install the comfyui-prompt-enhancer-bridge pack and restart ComfyUI.')
+  if (res.status === 413) throw new Error('Too large for ComfyUI’s upload limit (--max-upload-size).')
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.error || `ComfyUI send failed: HTTP ${res.status}`)
+  if (!data.delivered) throw new Error('The installed bridge pack is too old to receive a film — update it and restart ComfyUI.')
+  return data
 }
 
 // --- reading generated images back out of ComfyUI ---------------------------
 //
-// ComfyUI has no notion of "the image for shot 3, first frame" — the app pushes
-// a prompt into a slot, the user renders it, and these helpers let the user pick
+// ComfyUI has no notion of "the image for shot 3, first frame" — the user renders
+// a copied prompt themselves, and these helpers let the user pick
 // the result out of ComfyUI's own recent-output history and attach it by hand.
 
 // Build a /view URL for one output-image descriptor from a /history entry.
@@ -141,6 +162,76 @@ export async function fetchComfyImageBlob(viewUrl) {
   if (!res.ok) throw new Error(`ComfyUI image fetch failed: HTTP ${res.status}`)
   return res.blob()
 }
+
+// --- iterative films (src/filmChain.js) --------------------------------------
+
+// → { [outputName]: { video, latent, error } } for the takes ComfyUI has finished.
+// A take is recognised by its video's filename (or, if it failed, by the save
+// node's filename_prefix in the queued prompt).
+export async function fetchTakeResults(comfyUrl, outputNames) {
+  const base = (comfyUrl || '').replace(/\/+$/, '')
+  let res
+  try {
+    res = await fetch(`${base}/history?max_items=200`)
+  } catch (e) {
+    throw new Error(`Network error reaching ComfyUI at ${base}. (${e.message})`)
+  }
+  if (!res.ok) throw new Error(`ComfyUI history fetch failed: HTTP ${res.status}`)
+  const out = {}
+  for (const run of Object.values(await res.json())) {
+    const prefixes = Object.values(run?.prompt?.[2] || {}).map((n) => String(n?.inputs?.filename_prefix || ''))
+    const name = outputNames.find((n) => prefixes.some((p) => p.endsWith(n)))
+    if (!name) continue
+    const files = Object.values(run.outputs || {})
+    const video = files.flatMap((o) => [...(o.images || []), ...(o.videos || []), ...(o.gifs || [])])
+      .find((f) => f.type === 'output' && f.filename?.startsWith(name) && /\.(mp4|webm|mkv|mov)$/i.test(f.filename))
+    const latent = files.flatMap((o) => o.latents || [])[0]
+    const failed = run.status?.status_str === 'error'
+    if (video && !failed) {
+      out[name] = {
+        video: { filename: video.filename, subfolder: video.subfolder || '' },
+        latent: latent ? { filename: latent.filename, subfolder: latent.subfolder || '' } : null,
+        error: '',
+      }
+    } else {
+      const err = (run.status?.messages || []).find((m) => m[0] === 'execution_error')?.[1]?.exception_message
+      out[name] = { video: null, latent: null, error: String(err || (failed ? 'The render failed in ComfyUI.' : 'No video was saved.')).trim() }
+    }
+  }
+  return out
+}
+
+async function postBridge(comfyUrl, route, body) {
+  const base = (comfyUrl || '').replace(/\/+$/, '')
+  let res
+  try {
+    res = await fetch(`${base}/prompt_enhancer/${route}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    })
+  } catch (e) {
+    // an unknown route lands here too: ComfyUI's 405 carries no CORS header
+    throw new Error(`Could not reach the Prompt Enhancer Bridge at ${base}. If ComfyUI is running, restart it: it was probably started before the bridge pack was updated. (${e.message})`)
+  }
+  if (res.status === 404 || res.status === 405) throw new Error('ComfyUI has no such Bridge route — update the bridge pack and restart ComfyUI.')
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`)
+  return data
+}
+
+// Copies a chosen take's latent into the film's scene folder.
+export const approveTake = (comfyUrl, { latent, film, scene, index }) =>
+  postBridge(comfyUrl, 'approve_take', { latent, film, scene, index })
+
+// A browser-playable copy of a take (the chain workflow saves 4:4:4 H.264).
+export const previewVideo = (comfyUrl, file) => postBridge(comfyUrl, 'preview_clip', { file })
+
+// Permanently deletes one take's video, preview and latent (and, with `slot`, the
+// copy the film chain continues from).
+export const deleteTake = (comfyUrl, { film, take, video, latent, slot }) =>
+  postBridge(comfyUrl, 'delete_take', { film, take, video, latent, slot })
+
+// Joins finished videos into a new one (never overwrites).
+export const joinVideos = (comfyUrl, title, files) => postBridge(comfyUrl, 'join_film', { title, files })
 
 // --- discovering lora files -------------------------------------------------
 //

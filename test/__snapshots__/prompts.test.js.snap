@@ -1150,7 +1150,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     "resolutions": [],
     "short": null,
     "show": {
-      "camera": false,
       "dialogue": false,
       "duration": false,
       "frameMode": false,
@@ -1190,7 +1189,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     ],
     "short": "Flux.dev",
     "show": {
-      "camera": false,
       "dialogue": false,
       "duration": false,
       "frameMode": false,
@@ -1228,7 +1226,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     ],
     "short": "Klein",
     "show": {
-      "camera": false,
       "dialogue": false,
       "duration": false,
       "frameMode": false,
@@ -1266,7 +1263,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     ],
     "short": null,
     "show": {
-      "camera": false,
       "dialogue": false,
       "duration": false,
       "frameMode": false,
@@ -1302,7 +1298,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     ],
     "short": null,
     "show": {
-      "camera": true,
       "dialogue": false,
       "duration": true,
       "frameMode": false,
@@ -1338,7 +1333,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     ],
     "short": null,
     "show": {
-      "camera": false,
       "dialogue": false,
       "duration": false,
       "frameMode": false,
@@ -1376,7 +1370,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     ],
     "short": null,
     "show": {
-      "camera": true,
       "dialogue": true,
       "duration": true,
       "frameMode": true,
@@ -1414,7 +1407,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     ],
     "short": null,
     "show": {
-      "camera": true,
       "dialogue": true,
       "duration": true,
       "frameMode": true,
@@ -1438,7 +1430,7 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     "clipLabel": null,
     "clipNoun": "clip",
     "clipShort": "H3",
-    "clipSystem": "39267 chars · sha256:c024870786a8b443 · "You are a specialist prompt compiler for MiniMax H3, a multimodal model that gen"",
+    "clipSystem": "39572 chars · sha256:5b1ff6d71aa66a9f · "You are a specialist prompt compiler for MiniMax H3, a multimodal model that gen"",
     "defaultFrameMode": "ref",
     "defaultRefRatio": "land169",
     "durations": [
@@ -1475,7 +1467,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     ],
     "short": null,
     "show": {
-      "camera": true,
       "dialogue": true,
       "duration": true,
       "frameMode": true,
@@ -1511,7 +1502,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     ],
     "short": null,
     "show": {
-      "camera": false,
       "dialogue": false,
       "duration": false,
       "frameMode": false,
@@ -1555,7 +1545,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     ],
     "short": "SDXL",
     "show": {
-      "camera": false,
       "dialogue": false,
       "duration": false,
       "frameMode": false,
@@ -1591,7 +1580,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     ],
     "short": null,
     "show": {
-      "camera": false,
       "dialogue": false,
       "duration": false,
       "frameMode": false,
@@ -1629,7 +1617,6 @@ exports[`system prompt selection > keeps the target table shape 1`] = `
     ],
     "short": "Z-Image Turbo",
     "show": {
-      "camera": false,
       "dialogue": false,
       "duration": false,
       "frameMode": false,
@@ -1733,11 +1720,11 @@ exports[`system prompt selection > resolves one prompt per target × frameMode 1
   "ltx_guide · last": "6283 chars · sha256:e75ba940f2a874b8 · "You are rewriting a user request into an LTX-2.3 video prompt for ComfyUI.\\n\\nCONT"",
   "ltx_guide · ref": "6283 chars · sha256:e75ba940f2a874b8 · "You are rewriting a user request into an LTX-2.3 video prompt for ComfyUI.\\n\\nCONT"",
   "ltx_guide · single": "6283 chars · sha256:e75ba940f2a874b8 · "You are rewriting a user request into an LTX-2.3 video prompt for ComfyUI.\\n\\nCONT"",
-  "minimax_h3 · firstlast": "39267 chars · sha256:c024870786a8b443 · "You are a specialist prompt compiler for MiniMax H3, a multimodal model that gen"",
-  "minimax_h3 · firstmidlast": "39267 chars · sha256:c024870786a8b443 · "You are a specialist prompt compiler for MiniMax H3, a multimodal model that gen"",
-  "minimax_h3 · last": "39267 chars · sha256:c024870786a8b443 · "You are a specialist prompt compiler for MiniMax H3, a multimodal model that gen"",
-  "minimax_h3 · ref": "39267 chars · sha256:c024870786a8b443 · "You are a specialist prompt compiler for MiniMax H3, a multimodal model that gen"",
-  "minimax_h3 · single": "39267 chars · sha256:c024870786a8b443 · "You are a specialist prompt compiler for MiniMax H3, a multimodal model that gen"",
+  "minimax_h3 · firstlast": "39572 chars · sha256:5b1ff6d71aa66a9f · "You are a specialist prompt compiler for MiniMax H3, a multimodal model that gen"",
+  "minimax_h3 · firstmidlast": "39572 chars · sha256:5b1ff6d71aa66a9f · "You are a specialist prompt compiler for MiniMax H3, a multimodal model that gen"",
+  "minimax_h3 · last": "39572 chars · sha256:5b1ff6d71aa66a9f · "You are a specialist prompt compiler for MiniMax H3, a multimodal model that gen"",
+  "minimax_h3 · ref": "39572 chars · sha256:5b1ff6d71aa66a9f · "You are a specialist prompt compiler for MiniMax H3, a multimodal model that gen"",
+  "minimax_h3 · single": "39572 chars · sha256:5b1ff6d71aa66a9f · "You are a specialist prompt compiler for MiniMax H3, a multimodal model that gen"",
   "scriptwriter · firstlast": "undefined",
   "scriptwriter · firstmidlast": "undefined",
   "scriptwriter · last": "undefined",

@@ -148,11 +148,9 @@ export function numberSubjects(refImages) {
   })
 }
 
-// MM:SS.mmm — the exact timestamp format SYSTEM_PROMPT_MINIMAX_H3's rule 5
-// cut-timestamp convention already uses ("At MM:SS.mmm, …"), and the one
-// H3_MULTIFRAME_ADDENDUM (constants.js) prescribes for an Add Guide anchor's
-// definition/retention lines below. Single source of truth — ScriptwriterPanel.jsx
-// imports this instead of keeping its own private copy.
+// MM:SS.mmm — the format H3_MULTIFRAME_ADDENDUM (constants.js) prescribes for an
+// Add Guide anchor's definition/retention lines below. Single source of truth —
+// ScriptwriterPanel.jsx imports this instead of keeping its own private copy.
 export const formatTimestamp = (seconds) => {
   const s = Math.max(0, Number(seconds) || 0)
   const m = Math.floor(s / 60)

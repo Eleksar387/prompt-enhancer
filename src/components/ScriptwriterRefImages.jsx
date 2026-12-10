@@ -8,7 +8,6 @@ const lbl = {
   fontSize: 13.5, color: 'var(--pe-ink-3)', textTransform: 'uppercase',
   letterSpacing: '0.5px', display: 'block', marginBottom: 6,
 }
-const lblNote = { color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0 }
 
 const noteInput = {
   width: '100%', boxSizing: 'border-box', background: 'var(--pe-surface)',
@@ -25,11 +24,6 @@ const describeBtn = (disabled) => ({
   color: disabled ? 'var(--pe-ink-3)' : 'var(--pe-accent-ink)',
   fontSize: 13, fontWeight: 600, cursor: disabled ? 'not-allowed' : 'pointer',
 })
-
-const sel = {
-  background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 6,
-  padding: '5px 7px', color: 'var(--pe-ink)', fontSize: 12.5, outline: 'none', fontFamily: 'inherit',
-}
 
 export default function ScriptwriterRefImages({
   images, editable, status, busy, max,
@@ -59,7 +53,7 @@ export default function ScriptwriterRefImages({
   if (!editable) {
     return (
       <details ref={panelRef} style={{ marginBottom: 16, background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 10, padding: '10px 14px' }}>
-        <summary style={{ fontSize: 13, color: 'var(--pe-ink-3)', cursor: 'pointer' }}>
+        <summary className="summary-note">
           Reference images ({images.length})
         </summary>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
@@ -72,11 +66,11 @@ export default function ScriptwriterRefImages({
                   image not stored
                 </span>
               )}
-              <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="grow">
                 <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--pe-ink-2)', marginBottom: 2 }}>
                   {im.note?.trim() || im.fileName}
                   {im.linkType && (
-                    <span style={{ fontWeight: 400, color: 'var(--pe-ink-3)' }}>
+                    <span className="text-muted-regular">
                       {' · '}{(linkTypes.find(t => t.id === im.linkType)?.label) || im.linkType}
                       {im.generated ? ' (generated)' : ''}
                     </span>
@@ -109,7 +103,7 @@ export default function ScriptwriterRefImages({
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragOver(false) }}
     >
       <label style={lbl}>
-        Reference Images <span style={lblNote}>(optional — up to {max}; each gets a note and an AI description the script is built from)</span>
+        Reference Images <span className="label-aside">(optional — up to {max}; each gets a note and an AI description the script is built from)</span>
       </label>
       {h3 && (
         <div style={{ fontSize: 12, color: 'var(--pe-ink-3)', marginBottom: 8, lineHeight: 1.4 }}>
@@ -124,34 +118,34 @@ export default function ScriptwriterRefImages({
           <div key={im.id} style={{ padding: '12px 14px', background: 'var(--pe-surface)', border: '1px solid var(--pe-accent-line)', borderRadius: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 10 }}>
               <img src={im.previewUrl} alt="ref" style={{ width: 72, height: 56, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--pe-line)', flexShrink: 0 }} />
-              <div style={{ flex: 1, fontSize: 13.5, color: 'var(--pe-ink-3)' }}>Image {i + 1} · {im.fileName}</div>
+              <div className="note-grow">Image {i + 1} · {im.fileName}</div>
               <button onClick={() => onRemove(im.id)} disabled={busy}
                 style={{ padding: '5px 10px', borderRadius: 6, border: '1px solid var(--pe-danger-line)', background: 'var(--pe-danger-bg)', color: 'var(--pe-danger)', fontSize: 13, cursor: busy ? 'not-allowed' : 'pointer', flexShrink: 0 }}>
                 Remove
               </button>
             </div>
             <div style={{ marginBottom: 8 }}>
-              <label style={{ fontSize: 13, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 4 }}>Note <span style={lblNote}>(optional)</span></label>
+              <label style={{ fontSize: 13, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 4 }}>Note <span className="label-aside">(optional)</span></label>
               <input style={noteInput} value={im.note || ''} disabled={busy}
                 onChange={e => onNote(im.id, e.target.value)}
                 placeholder={'How to use this reference — e.g. "the protagonist", "the farmhouse at dusk"'} />
             </div>
 
             {onLinkType && (
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
-                <span style={{ fontSize: 13, color: 'var(--pe-ink-3)' }}>This is a</span>
-                <select style={sel} value={im.linkType || ''} disabled={busy} onChange={e => onLinkType(im.id, e.target.value)}>
+              <div className="row-center-mb">
+                <span className="note">This is a</span>
+                <select className="select-mini" value={im.linkType || ''} disabled={busy} onChange={e => onLinkType(im.id, e.target.value)}>
                   <option value="">— pick —</option>
                   {linkTypes.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
                 </select>
                 {(im.linkType === 'character' || im.linkType === 'wardrobe') && characters.length > 0 && (
-                  <select style={sel} value={im.linkId || ''} disabled={busy} onChange={e => onField(im.id, { linkId: e.target.value })}>
+                  <select className="select-mini" value={im.linkId || ''} disabled={busy} onChange={e => onField(im.id, { linkId: e.target.value })}>
                     <option value="">— which character —</option>
                     {characters.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                 )}
                 {im.linkType === 'character' && im.linkId && onVoice && voices.some(v => v.base64) && (
-                  <select style={sel} value={voices.find(v => v.characterId === im.linkId)?.id || ''} disabled={busy}
+                  <select className="select-mini" value={voices.find(v => v.characterId === im.linkId)?.id || ''} disabled={busy}
                     title="Voice-timbre sample for this character (rides the clips where they speak)"
                     onChange={e => onVoice(im, e.target.value)}>
                     <option value="">🔊 Voice: none</option>
@@ -159,7 +153,7 @@ export default function ScriptwriterRefImages({
                   </select>
                 )}
                 {im.linkType === 'location' && locations.length > 0 && (
-                  <select style={sel} value={im.linkId || ''} disabled={busy} onChange={e => onField(im.id, { linkId: e.target.value })}>
+                  <select className="select-mini" value={im.linkId || ''} disabled={busy} onChange={e => onField(im.id, { linkId: e.target.value })}>
                     <option value="">— which location —</option>
                     {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
                   </select>
@@ -173,11 +167,11 @@ export default function ScriptwriterRefImages({
               </div>
             )}
             {onLinkType && advId === im.id && im.linkType && (
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
-                <select style={sel} value={im.role || ''} disabled={busy} onChange={e => onField(im.id, { role: e.target.value })}>
+              <div className="row-center-mb">
+                <select className="select-mini" value={im.role || ''} disabled={busy} onChange={e => onField(im.id, { role: e.target.value })}>
                   {roles.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
                 </select>
-                <select style={sel} value={im.preserve || 'strong'} disabled={busy} onChange={e => onField(im.id, { preserve: e.target.value })}>
+                <select className="select-mini" value={im.preserve || 'strong'} disabled={busy} onChange={e => onField(im.id, { preserve: e.target.value })}>
                   {preserves.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
                 </select>
               </div>
@@ -200,12 +194,10 @@ export default function ScriptwriterRefImages({
           <div
             onClick={busy ? undefined : () => fileInputRef.current?.click()}
             aria-disabled={busy}
-            style={{ padding: 16, borderRadius: 8, border: '1px dashed var(--pe-line)', background: 'var(--pe-rail)', textAlign: 'center', cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.5 : 1 }}
-            onMouseEnter={e => { if (!busy) e.currentTarget.style.borderColor = 'var(--pe-accent)' }}
-            onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--pe-line)' }}
+            className="dropzone dropzone-compact"
           >
-            <div style={{ fontSize: 13, color: 'var(--pe-ink-3)' }}>+ Add reference image ({images.length}/{max})</div>
-            <div style={{ fontSize: 13, color: 'var(--pe-line)', marginTop: 3 }}>
+            <div className="note">+ Add reference image ({images.length}/{max})</div>
+            <div style={{ fontSize: 13, color: 'var(--pe-ink-3)', marginTop: 3 }}>
               {busy ? 'Busy — available again once the script/review finishes' : 'Click or drag & drop — JPG, PNG, WebP'}
             </div>
           </div>
@@ -221,12 +213,12 @@ export default function ScriptwriterRefImages({
             {status.state === 'reading' ? 'Reading…' : allCaptioned ? '↻ Re-describe' : '👁 Describe images'}
           </button>
           {status.state === 'reading' && (
-            <span style={{ fontSize: 13, color: 'var(--pe-ink-3)' }}>
+            <span className="note">
               Reading reference images… ({status.done}/{status.total})
             </span>
           )}
           {status.state === 'error' && status.error && (
-            <span style={{ fontSize: 13, color: 'var(--pe-danger)' }}>{status.error}</span>
+            <span className="error-text">{status.error}</span>
           )}
         </div>
       )}

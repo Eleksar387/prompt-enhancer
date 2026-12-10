@@ -1,4 +1,4 @@
-import { CAMERA_GROUPS, spokenLangDef } from './constants'
+import { spokenLangDef } from './constants'
 
 // public-domain cyrb53 (Bryc) — fast 53-bit non-crypto string hash, base-36 out.
 // Used only for cache keys, never security.
@@ -121,35 +121,6 @@ export const selStyle = {
   border: '1px solid var(--pe-line)', borderRadius: 8, padding: '11px 12px',
   color: 'var(--pe-ink)', fontSize: 15, outline: 'none', cursor: 'pointer',
 }
-
-// Section label — the small upper-case caption above a control group.
-export const lbl = {
-  fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block',
-  marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em',
-}
-
-// Inline "· note" text that trails a label (not upper-case, muted).
-export const lblNote = { color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0, fontWeight: 400 }
-
-// Muted helper paragraph under a control.
-export const hint = { fontSize: 14, color: 'var(--pe-ink-3)', lineHeight: 1.5 }
-
-// A white grouping card.
-export const card = {
-  background: 'var(--pe-surface)', border: '1px solid var(--pe-line)',
-  borderRadius: 12, padding: 20,
-}
-
-// A textarea in the compose column.
-export const taStyle = {
-  width: '100%', boxSizing: 'border-box', background: 'var(--pe-surface)',
-  border: '1px solid var(--pe-line)', borderRadius: 8, padding: '13px 15px',
-  color: 'var(--pe-ink)', fontSize: 15, resize: 'vertical', outline: 'none',
-  lineHeight: 1.6, transition: 'border-color 0.15s', fontFamily: 'var(--pe-mono)',
-}
-
-export const moveLabel = (id) =>
-  CAMERA_GROUPS.flatMap(g => g.moves).find(m => m.id === id)?.label || id
 
 export function recommendRes(nw, nh, presets) {
   const r = nw / nh

@@ -17,6 +17,8 @@ export function useImageSlots() {
   const [refImages, setRefImages] = useState([])    // MiniMax H3 ref mode, up to 6
   const [refAudios, setRefAudios] = useState([])    // H3 voice-timbre reference(s), up to 2 (ref_audio_0/1)
 
+  const [refVideo, setRefVideo] = useState(null)    // H3 reference video (<Video 1>), see src/refVideo.js
+
   // Clicking a thumbnail in the history gallery can't just call setFirstImg: the
   // panel owns the decoded preview and the resolution preset, so it has to do the
   // loading itself. The seed carries the bytes plus a nonce the panel's effect
@@ -33,12 +35,13 @@ export function useImageSlots() {
     setLastImg(null)
     setRefImages([])
     setRefAudios([])
+    setRefVideo(null)
     setSeeds({ first: null, mid: null, last: null })
   }, [])
 
   return {
     firstImg, setFirstImg, midImg, setMidImg, lastImg, setLastImg,
-    refImages, setRefImages, refAudios, setRefAudios,
+    refImages, setRefImages, refAudios, setRefAudios, refVideo, setRefVideo,
     seeds, bumpSeed, clearAll,
   }
 }

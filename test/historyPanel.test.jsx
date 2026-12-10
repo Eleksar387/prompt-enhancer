@@ -112,10 +112,6 @@ describe('StandardCard', () => {
     expect(html).toContain('watermark')
   })
 
-  it('resolves camera move ids to labels', () => {
-    expect(html).toContain('Dolly-in')
-  })
-
   it('renders input, reference, render and video outputs by blob url', () => {
     for (const hash of ['aaa', 'bbb', 'ccc', 'ddd']) expect(html).toContain(`/api/blob/${hash}`)
   })

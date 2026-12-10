@@ -16,6 +16,9 @@ import { loadImageMeta, listImageMeta, patchImageMeta } from './imageMetaStore.m
 import {
   loadVoiceLibraryIndex, listVoiceLibrary, putVoiceLibrary, patchVoiceLibrary, deleteVoiceLibrary,
 } from './voiceLibraryStore.mjs'
+import { loadVideoLibraryIndex, listVideoLibrary, putVideoLibrary, deleteVideoLibrary } from './videoLibraryStore.mjs'
+
+import { loadFilmIndex, listFilms, putFilm, deleteFilm } from './filmStore.mjs'
 
 const PORT = Number(process.env.PE_API_PORT || process.env.PORT || 8787)
 const MAX_BODY = 200 * 1024 * 1024 // one entry with a base64 video can be large
@@ -25,7 +28,9 @@ loadIndex()
 loadQueueIndex()
 loadLibraryIndex()
 loadVoiceLibraryIndex()
+loadVideoLibraryIndex()
 loadImageMeta()
+loadFilmIndex()
 
 const json = (res, code, obj) => {
   const body = Buffer.from(JSON.stringify(obj), 'utf8')
@@ -195,6 +200,37 @@ const server = createServer(async (req, res) => {
           json(res, 200, { id }); return
         }
         if (method === 'DELETE') { deleteVoiceLibrary(id); json(res, 200, { ok: true }); return }
+      }
+    }
+
+    // ── video library ──────────────────────────────────────────────────────
+    // Reference clips kept for reuse — see videoLibraryStore.mjs.
+    if (seg[0] === 'api' && seg[1] === 'video-library') {
+      if (!seg[2]) {
+        if (method === 'GET') { json(res, 200, listVideoLibrary()); return }
+      } else {
+        const id = decodeURIComponent(seg[2])
+        if (method === 'PUT') {
+          const item = await readBody(req)
+          if (!item || item.id !== id) { json(res, 400, { error: 'body id must match path' }); return }
+          json(res, 200, { id: putVideoLibrary(item) }); return
+        }
+        if (method === 'DELETE') { deleteVideoLibrary(id); json(res, 200, { ok: true }); return }
+      }
+    }
+
+    // ── films ──────────────────────────────────────────────────────────────
+    if (seg[0] === 'api' && seg[1] === 'films') {
+      if (!seg[2]) {
+        if (method === 'GET') { json(res, 200, listFilms()); return }
+      } else {
+        const id = decodeURIComponent(seg[2])
+        if (method === 'PUT') {
+          const film = await readBody(req)
+          if (!film || film.id !== id) { json(res, 400, { error: 'body id must match path' }); return }
+          json(res, 200, { id: putFilm(film) }); return
+        }
+        if (method === 'DELETE') { deleteFilm(id); json(res, 200, { ok: true }); return }
       }
     }
 

@@ -233,3 +233,23 @@ describe('checkH3Prompt — RefMod virtual references (Ref2VA with no images)', 
     expect(r.warnings.some(w => /<Subject 1>, but no reference image defines it/.test(w))).toBe(true)
   })
 })
+
+describe('subject numbering follows the definition lines', () => {
+  const refs = [{ role: 'environment' }, { role: 'subject_identity' }]
+  const run = (defs, body, list = refs) => checkH3Prompt(
+    `subject_definitions:\n${defs}\n\ndetailed_description:\n[Shot 1] ${body}`, { mode: 'Ref2VA', refImages: list })
+  const labelWarnings = (r) => r.warnings.filter(x => /never mentioned|no reference image defines/.test(x))
+  it('accepts a location without a Subject', () => {
+    const w = run('<Picture 1> is the location reference.\n<Subject 1> is the man from <Picture 2>.', '<Subject 1> waves.')
+    expect(labelWarnings(w)).toEqual([])
+  })
+  it('accepts a location with a Subject', () => {
+    const w = run('<Subject 1> is the room from <Picture 1>.\n<Subject 2> is the man from <Picture 2>.', '<Subject 2> waves.')
+    expect(labelWarnings(w)).toEqual([])
+  })
+  it('accepts a RefMod subject without a picture', () => {
+    const w = run('<Picture 1> is the location reference.\n<Subject 1> is a loaded character.', '<Subject 1> waves.',
+      [{ role: 'environment' }, { role: 'subject_identity' }])
+    expect(labelWarnings(w)).toEqual([])
+  })
+})

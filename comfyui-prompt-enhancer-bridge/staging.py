@@ -12,6 +12,16 @@ import uuid
 import zipfile
 
 
+def pick_tab(focused, connected):
+    """The one ComfyUI tab a sent film goes to: the most recently focused tab that
+    is still connected. `focused` = client ids, oldest first. Only tabs that
+    reported themselves count, so other websocket clients are never picked."""
+    for client_id in reversed(list(focused)):
+        if client_id in connected:
+            return client_id
+    return None
+
+
 class ManifestError(Exception):
     """The zip didn't contain a usable manifest.json, or a clip in it points
     at a reference file the zip doesn't actually have."""

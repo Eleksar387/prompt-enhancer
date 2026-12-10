@@ -15,6 +15,25 @@ Copy this whole folder into `ComfyUI/custom_nodes/`, then restart ComfyUI.
 Pure Python stdlib on the server side (`zipfile`/`shutil`/`json`/`os`) — no
 `pip install` step, so this works even with no outbound package access.
 
+## Sending straight from the app (same PC)
+
+"→ ComfyUI" in Prompt Enhancer sends the film to the ComfyUI tab you used last; it fills the workflow open there and queues it. No ZIP to download or load. The panel only waits for you when something can't be applied as asked. The tab must stay open until the last clip is queued. Needs ComfyUI started with `--enable-cors-header`; after updating the pack, restart ComfyUI and reload the tab. A Director-node workflow is filled but not queued, as with Load Film.
+
+## Without any PE nodes (stock workflows)
+
+If the loaded workflow has no `PEClipPrompt` node, Load Film fills the stock nodes around its **MiniMax H3 Reference to Video** node instead. Only the queued copy changes, never your canvas.
+
+- Prompt and length go into the primitive feeding the node (`PrimitiveString(Multiline)`, `PrimitiveInt`, `easy int`), else directly into the node.
+- Aspect ratio and megapixels (H3 exports) go into the `ResolutionSelector` feeding the node's width and height. Megapixels is the app's "Megapixels" setting (default 0.25). A workflow without that node gets a note in the review panel.
+- References and voices: the template's `ref_*` inputs are replaced by `LoadImage` / `LoadAudio` nodes for exactly the clip's files. A clip with a reference video needs VideoHelperSuite.
+- LoRAs: yours stay; the clip's are added in front of `MiniMaxH3SigmaShift`. RefMods replace all slots of an existing RefMods loader.
+- Add-Guide anchors are **not** applied on this path (the panel makes you acknowledge that).
+- Motion Context chains (one Load Latent + one Save Latent): clips are chained in `output/h3_context_pe/<run-id>`, and the run stops at the first failed clip. Chain Upscale is not run for you.
+- **Chained film** (the Scriptwriter's "Chain clips into one continuous video"): each clip carries `chain` (its frame count, longer than the visible duration, and whether it continues the previous clip). A new scene loads index 0, a clean cut. The panel warns if the open workflow's `context_length` or Geiru drop differ from what the prompts expect. After the last clip the clips are joined with ComfyUI's bundled ffmpeg (`join.py`) into a new `<run>-film.mp4` next to them; clips are never changed or overwritten. Restart ComfyUI after updating the pack.
+- The workflow embedded in the output files keeps the template's values; the embedded API prompt is correct.
+
+The review panel lists, per clip, what goes where and what was removed.
+
 ## One-time setup: build a template workflow
 
 This pack doesn't know anything about MiniMax/H3 specifically — it patches
@@ -170,3 +189,14 @@ A manifest clip may carry `loras: [{ file, strength }]` (set per LoRA in the Pro
 ## Unload models after the film
 
 The review panel has a **🧹 Unload ComfyUI models after the last clip** checkbox (remembered in `localStorage` as `pe-bridge-free-after`). When ticked, once every clip has finished the panel sends `POST /free {unload_models: true, free_memory: true}` to ComfyUI, which drops its loaded models and cached memory. It fires once for the whole film, not between clips, so models aren't reloaded for each clip. Best-effort: a failure only changes the status line. Only the Run flow uses it — the Director path queues nothing.
+
+## Iterative films
+
+The app's film mode sends 1-3 takes of one clip (`clips[].chain.index/from/seed`).
+They are all queued at once, each saving its latent to
+`output/h3_context_pe/<run>/t<k>/`. Keeping a take (`POST /prompt_enhancer/approve_take`,
+`takes.py`) copies that latent to `h3_context_pe/film-<id>/scene-N/`, which the next
+clip continues from and H3 Chain Upscale reads. Restart ComfyUI after updating.
+
+Deleting a take or clip in the app (`POST /prompt_enhancer/delete_take`) removes that
+take's video, preview copy and latent for good, and the scene copy of a kept take.

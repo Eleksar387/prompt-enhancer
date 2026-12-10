@@ -2,9 +2,9 @@ import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { flushSync } from 'react-dom'
 import JSZip from 'jszip'
 import {
-  TARGETS, TARGET_GROUPS, DURATION_OPTIONS, OUTPUT_COUNT_OPTIONS, VARIANT_TEMPS, VARIANT_NUDGES,
+  TARGETS, TARGET_GROUPS, DURATION_OPTIONS, H3_CHAIN_ADDENDUM, OUTPUT_COUNT_OPTIONS, VARIANT_TEMPS, VARIANT_NUDGES,
   GROK_IMAGE_RESOLUTIONS,
-  STYLE_OPTIONS, CREATIVITY_OPTIONS, CAMERA_GROUPS,
+  STYLE_OPTIONS, CREATIVITY_OPTIONS,
   PROMPT_LENGTH_OPTIONS, PROMPT_LENGTH_INJECT,
   VISION_PROMPT_LTX_SINGLE, VISION_PROMPT_LTX_FIRSTLAST, VISION_PROMPT_LTX_FIRSTMIDLAST,
   DEFAULT_FRAME_MODE_OPTIONS, VISION_PROMPT_MINIMAX_H3_REF, VISION_PROMPT_SCRIPTWRITER,
@@ -12,8 +12,11 @@ import {
   SPOKEN_LANGUAGES, DEFAULT_SPOKEN_LANG, spokenLangDef,
   systemPromptFor, caps, aspectParts, MINIMAX_H3_RESOLUTIONS,
 } from './constants'
-import { loadCfg, saveCfg, callOllama, generateImages, generateImagesGemini, generateVideo, fetchModels, pickWriter, pickVision, providerOf, isAnthropic, isGrok, isOpenRouter, isLlamaCpp, isLangdock, isCloud, setUnloadQuiet, unloadAfterRun } from './api'
-import { loadComfyCfg, saveComfyCfg, uploadImage as uploadComfyImage, sendShot as sendComfyShot } from './comfy'
+import { loadCfg, saveCfg, callOllama, generateImages, generateImagesGemini, generateVideo, fetchModels, pickWriter, pickVision, providerOf, isAnthropic, isGrok, isOpenRouter, isOpenUncensored, isLlamaCpp, isLangdock, isCloud, setUnloadQuiet, unloadAfterRun } from './api'
+import { loadComfyCfg, saveComfyCfg, uploadImage as uploadComfyImage, sendFilm, resolutionFields } from './comfy'
+import { useFilm } from './hooks/useFilm'
+import FilmPanel from './components/FilmPanel'
+import { filmMessageBlock, clipPlan, takeChain, takeOutputName, sendBlocker, updateClip, seenFrameTimes, VISION_PROMPT_FILM_END } from './filmChain'
 import {
   listHistory, getHistoryEntry, addHistoryEntry, deleteHistoryEntry, updateHistoryEntry,
   clearHistory as dbClearHistory, generateId, migrateFromLocalStorage, migrateFromIndexedDB,
@@ -22,6 +25,7 @@ import {
   listLibrary, addLibraryItem, updateLibraryItem, deleteLibraryItem,
   listImageMeta, patchImageMetaRecord,
   listVoiceLibrary, addVoiceLibraryItem, updateVoiceLibraryItem, deleteVoiceLibraryItem,
+  listVideoLibrary, addVideoLibraryItem, deleteVideoLibraryItem,
   checkHealth, setWriteErrorHandler, HISTORY_EXPORT_URL,
 } from './db'
 import { btn, selStyle, presetById, syllableBudget, imageHash, visionCacheKey, mapWithConcurrency, blobUrlToBase64, shrinkToJpeg, exportTimestamp } from './utils'
@@ -35,9 +39,12 @@ import ScriptwriterPanel from './components/ScriptwriterPanel'
 import MinimaxRefPanel from './components/MinimaxRefPanel'
 import ImageRefsPanel from './components/ImageRefsPanel'
 import AdaptPanel from './components/AdaptPanel'
+import MegapixelsPicker from './components/MegapixelsPicker'
 import LoraPanel from './components/LoraPanel'
 import RefModPanel from './components/RefModPanel'
 import QueuePanel from './components/QueuePanel'
+import Fold from './components/Fold'
+import Hint from './components/Hint'
 import HistoryPanel from './components/HistoryPanel'
 import { useHistoryFilters } from './hooks/useHistoryFilters'
 import { useAdminReview } from './hooks/useAdminReview'
@@ -52,6 +59,11 @@ import {
 import { buildSingleDirectorTimeline } from './directorExport'
 import { buildStylePart, buildWriterUserText, h3ModeFor, DISTILL_SYSTEM, buildDistillUserText, shouldDistill, acceptDistilled, H3_REF_DISTILL_SYSTEM, buildH3RefDistillUserText, splitDistilledCaptions, knownRefCaption, extractRefImageCaption, buildRefineUserText, REFINE_SYSTEM_ADDENDUM } from './adapt'
 import H3SyntaxBadge from './components/H3SyntaxBadge'
+import {
+  REF_VIDEO_ADDENDUM, VISION_PROMPT_REF_VIDEO, buildRefVideoBlock, refVideoVisionContent,
+  sampleRefVideoFrames, refVideoExt, refVideoFromSnap,
+  VIDEO_CAPTION_KEY, knownVideoDescription, collectVideos, selectSections, REF_VIDEO_UNSPLIT_MESSAGE,
+} from './refVideo'
 import HighlightedTextarea from './components/HighlightedTextarea'
 import { stripCrossCutTags, sceneRequestsSpeech, wordBudget } from './dialogueSpans'
 import { notifyDone, setNotifyQuiet } from './notify'
@@ -96,7 +108,7 @@ function RefineBar({ busy, canUndo, error, onRefine, onUndo }) {
   const [draft, setDraft] = useState('')
   const go = () => { if (draft.trim() && !busy) { onRefine(draft); setDraft('') } }
   return (
-    <div style={{ marginTop: 8 }}>
+    <div className="mt-8">
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <input value={draft} onChange={e => setDraft(e.target.value)} disabled={busy}
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); go() } }}
@@ -113,7 +125,7 @@ function RefineBar({ busy, canUndo, error, onRefine, onUndo }) {
           </button>
         )}
       </div>
-      {error && <div style={{ marginTop: 6, fontSize: 13, color: 'var(--pe-danger)' }}>Refine failed: {error}</div>}
+      {error && <div className="error-line">Refine failed: {error}</div>}
     </div>
   )
 }
@@ -246,8 +258,6 @@ export default function App() {
   const [h3RatioId, setH3RatioId]     = useState(
     'land169'
   )
-  const [cameraOpen, setCameraOpen]   = useState(false)
-  const [flashId, setFlashId]         = useState(null)
   const [results, setResults]         = useState([])
   const [caption, setCaption]         = useState('')
   const [savedCaption, setSavedCaption] = useState('')  // caption as generated/restored — for hand-edit detection
@@ -261,6 +271,7 @@ export default function App() {
   const [imageMeta, setImageMeta]     = useState({})   // per-image role + per-role descriptions, by content hash — see server/imageMetaStore.mjs
   const [library, setLibrary]         = useState([])   // standalone reusable images — see "Reuse image from history"
   const [voiceLibrary, setVoiceLibrary] = useState([])  // standalone reusable voice samples — see "Reuse voice"
+  const [videoLibrary, setVideoLibrary] = useState([])  // reference clips kept for reuse — see "Reuse video"
   const [historyOpen, setHistoryOpen] = useState(false)
   const [restoringId, setRestoringId] = useState(null)   // entry whose inline fetch is in flight
   const [projects, setProjects]       = useState([])
@@ -270,7 +281,16 @@ export default function App() {
   // Declared after `t`/`frameMode` further down would be neater, but state has to
   // come before the effects that use it; the hook itself owns the reset-on-target
   // -change effect. See src/hooks/useAdminReview.js.
-  const admin = useAdminReview(TARGETS[target], frameMode, cfg.craftRules !== false, models.length ? writerModel : writerManual.trim())
+  // H3 reference video: only counts on MiniMax H3 in reference mode.
+  const activeVideo = target === 'minimax_h3' && frameMode === 'ref' ? imgs.refVideo : null
+  // Iterative film (src/filmChain.js): H3 reference or text-to-video only.
+  const filmApi = useFilm({ comfyUrl: comfyCfg.url, describe: (video) => describeClipRef.current(video) })
+  const describeClipRef = useRef(null)
+  const [takeCount, setTakeCount] = useState(1)
+  const filmAllowed = target === 'minimax_h3' && (frameMode === 'ref' || (frameMode === 'single' && !imgs.firstImg))
+  const film = filmAllowed ? filmApi.film : null
+  const videoAddendum = (activeVideo ? REF_VIDEO_ADDENDUM : '') + (film ? H3_CHAIN_ADDENDUM : '')
+  const admin = useAdminReview(TARGETS[target], frameMode, cfg.craftRules !== false, models.length ? writerModel : writerManual.trim(), videoAddendum)
   // Queue: pending "generate this later" items, persisted server-side (see db.js).
   // The hook owns its state and the run bookkeeping every job kind shares; the two
   // job bodies stay here, below. See src/hooks/useQueue.js.
@@ -286,7 +306,7 @@ export default function App() {
   const importInputRef = useRef(null)
   const projectsLoadedRef = useRef(false)   // don't PUT [] over the store before the load resolves
   const captionMemRef = useRef(new Map())  // L1 for the persistent caption cache; key = visionCacheKey(...)
-  const sceneTextareaRef = useRef(null)
+  const outputColRef = useRef(null)
 
   const t = TARGETS[target]
   const show = t.show                 // which controls render
@@ -313,7 +333,7 @@ export default function App() {
     target, duration, style, creativity, frameMode, negative, scene,
     dialogue, delivery, spokenLangId, activeLoraIds, loraSubjects, loraStrengths, manualMode, activeRefModIds, refModSubjects,
     firstImg: imgs.firstImg, midImg: imgs.midImg, lastImg: imgs.lastImg,
-    h3RatioId, soundscape, music, refImages: imgs.refImages, refAudios: imgs.refAudios,
+    h3RatioId, soundscape, music, refImages: imgs.refImages, refAudios: imgs.refAudios, refVideo: activeVideo,
     promptLength,
   }
 
@@ -329,7 +349,7 @@ export default function App() {
       manualMode: setManualMode,
       firstImg: imgs.setFirstImg, midImg: imgs.setMidImg, lastImg: imgs.setLastImg,
       h3RatioId: setH3RatioId, soundscape: setSoundscape, music: setMusic,
-      refImages: imgs.setRefImages, refAudios: imgs.setRefAudios,
+      refImages: imgs.setRefImages, refAudios: imgs.setRefAudios, refVideo: imgs.setRefVideo,
     }
     for (const [key, value] of Object.entries(values)) setters[key]?.(value)
   }
@@ -378,6 +398,7 @@ export default function App() {
       listLibrary().then(setLibrary).catch(() => {})
       listImageMeta().then(m => setImageMeta(m && typeof m === 'object' ? m : {})).catch(() => {})
       listVoiceLibrary().then(setVoiceLibrary).catch(() => {})
+      listVideoLibrary().then(setVideoLibrary).catch(() => {})
     }
     boot()
     const ping = setInterval(() => {
@@ -463,6 +484,10 @@ export default function App() {
   // queue.refresh()) is simplest and correct.
   const refreshLibrary = useCallback(() => listLibrary().then(setLibrary).catch(() => {}), [])
 
+  // Latest records, for an async writer that must not overwrite a newer edit.
+  const imageMetaRef = useRef({})
+  imageMetaRef.current = imageMeta
+
   // One role + per-role descriptions record per image, keyed by content hash.
   // Merged into local state at once (the gallery and the Reference Image panel
   // read it) and PATCHed to the sidecar, which merges `captions` per role key.
@@ -546,6 +571,23 @@ export default function App() {
       mediaType: audioItem.mediaType, base64: audioItem.base64, characterName: contextName || '',
     }).then(refreshVoiceLibrary)
   }, [refreshVoiceLibrary, renameVoiceLibraryCharacter])
+
+  // ── video library ("Reuse video") ────────────────────────────────────────
+  // Failures reject, so the caller can show them instead of looking saved.
+  const refreshVideoLibrary = useCallback(() => listVideoLibrary().then(setVideoLibrary).catch(() => {}), [])
+  const addVideoToLibrary = useCallback((video) => addVideoLibraryItem({
+    id: video.id || generateId(), ts: video.ts || Date.now(), fileName: video.fileName, mediaType: video.mediaType,
+    base64: video.base64, duration: video.duration, take: video.take, preserve: video.preserve, note: video.note || '',
+    keepLook: !!video.keepLook, keepSetting: !!video.keepSetting,
+  }).then(refreshVideoLibrary), [refreshVideoLibrary])
+  const removeVideoFromLibrary = useCallback((id) => deleteVideoLibraryItem(id).then(refreshVideoLibrary), [refreshVideoLibrary])
+  const saveVideoDescription = useCallback((hash, text) =>
+    patchImageMeta(hash, { captions: { [VIDEO_CAPTION_KEY]: text } }), [patchImageMeta])
+
+  const videoLibraryProps = useMemo(() => ({
+    items: collectVideos(history, videoLibrary), imageMeta,
+    onAdd: addVideoToLibrary, onRemove: removeVideoFromLibrary, onSaveDescription: saveVideoDescription,
+  }), [history, videoLibrary, imageMeta, addVideoToLibrary, removeVideoFromLibrary, saveVideoDescription])
 
   // Apply ONE entry's change locally instead of re-listing everything.
   //
@@ -783,13 +825,13 @@ export default function App() {
   // people know it by (minimax_h3 -> minimax).
   const modelSlug = (id) => TARGETS[id]?.slug || id.replace(/_/g, '-')
 
-  // Builds one zip — the shared input image(s) + shared voice-reference audio
+  // Builds one zip (returns { blob, name }) — the shared input image(s) + shared voice-reference audio
   // (imgs.refAudios, MiniMax H3 ref mode only — [] everywhere else) plus
-  // `variantResults`' prompt(s)/renders/manifest — and triggers its download.
+  // `variantResults`' prompt(s)/renders/manifest.
   // Shared between the normal (all variants in one zip) and per-variant
   // ("3 variants" mode, see exportBundle below) export paths so both stay
   // byte-identical in everything except which prompt(s) they carry.
-  const buildExportZip = async (variantResults, filenameSuffix) => {
+  const buildExportZip = async (variantResults, filenameSuffix, perClip = null) => {
     const zip = new JSZip()
     const images = currentImages()
     for (const img of images) zip.file(img.name, img.base64, { base64: true })
@@ -797,6 +839,8 @@ export default function App() {
       const ext = (a.fileName && a.fileName.includes('.') ? a.fileName.split('.').pop() : imgExt(a.mediaType)).toLowerCase()
       zip.file(`voice-reference-${i + 1}.${ext}`, a.base64, { base64: true })
     })
+    const videoFile = activeVideo ? `reference-video.${refVideoExt(activeVideo)}` : ''
+    if (videoFile) zip.file(videoFile, activeVideo.base64, { base64: true })
     const single = variantResults.length === 1
     variantResults.forEach((r, i) => {
       if (r.text) zip.file(single ? 'prompt.txt' : `prompt-${i + 1}.txt`, r.text)
@@ -833,11 +877,20 @@ export default function App() {
           promptFile: single ? 'prompt.txt' : `prompt-${i + 1}.txt`,
           promptText: r.text,
           mode: images.length ? `image-to-${t.type}` : `text-to-${t.type}`,
+          // the bridge warns when first/last frames would land on a reference-only node
+          ...(show.frameMode ? { frameMode } : {}),
           // `duration` is a free-text label ('8 seconds', '97 frames (~4 seconds)'),
           // not a number — pull the seconds figure out the same way syllableBudget() does.
           durationSec: show.duration ? (parseFloat(String(duration || '').match(/(\d+(?:\.\d+)?)\s*seconds?/)?.[1]) || null) : null,
           outputName: single ? 'prompt' : `prompt-${i + 1}`,
+          // H3 only, and not when the ratio comes from a first/last frame image
+          ...(target === 'minimax_h3' ? resolutionFields(
+            frameMode === 'ref' || !images.length
+              ? presetById(h3RatioId, t.resolutions) || t.resolutions[0] : null,
+            comfyCfg.megapixels) : {}),
           references,
+          // the bridge's PEClipVideo node reads this
+          ...(videoFile ? { video: { file: videoFile } } : {}),
           loras: loraManifestEntries(loras, unionLoraIds, loraStrengthOverrides),
           refMods: refModManifestEntries(refMods, activeRefModIds),
           // Voice samples in refAudios order — what the bridge's PEClipAudio nodes read
@@ -848,10 +901,11 @@ export default function App() {
           })),
         }))
       if (clips.length) {
+        if (perClip) clips.forEach((c, k) => Object.assign(c, perClip[k]))
         const manifest = { title: titleSlug(scene) || target, target, type: t.type, clips }
         // MiniMax H3: also ship the clip as a one-segment MiniMax H3 Director timeline, so
         // Load Film can fill the Director node (nothing is run). See src/directorExport.js.
-        if (target === 'minimax_h3') {
+        if (target === 'minimax_h3' && !perClip) {
           const audios = imgs.refAudios || []
           const voiceFiles = audios.map((a, i) => `voice-reference-${i + 1}.${(a.fileName && a.fileName.includes('.') ? a.fileName.split('.').pop() : imgExt(a.mediaType)).toLowerCase()}`)
           const built = buildSingleDirectorTimeline({
@@ -868,6 +922,7 @@ export default function App() {
             preserveMarker: (id) => (MINIMAX_H3_PRESERVE_OPTIONS.find(p => p.id === id) || MINIMAX_H3_PRESERVE_OPTIONS[1]).marker,
           })
           if (frameMode !== 'ref' && images.length) built.warnings.push('First/last-frame images are not exported to the Director — add them on its timeline.')
+          if (videoFile) built.warnings.push('The reference video is not exported to the Director — add it on its timeline.')
           zip.file('director/timeline.json', JSON.stringify(built.timeline))
           const res = MINIMAX_H3_RESOLUTIONS.find(r => r.id === h3RatioId) || MINIMAX_H3_RESOLUTIONS[0]
           manifest.director = { file: 'director/timeline.json', fps: built.fps, totalFrames: built.totalFrames, totalSeconds: built.totalSeconds, width: res.w, height: res.h, warnings: built.warnings }
@@ -876,11 +931,16 @@ export default function App() {
       }
     }
     const blob = await zip.generateAsync({ type: 'blob' })
+    const title = titleSlug(scene)
+    return { blob, name: `${title ? title + '-' : ''}${t.type}-${modelSlug(target)}${filenameSuffix}-${exportTimestamp()}.zip` }
+  }
+
+  const downloadExportZip = async (variantResults, filenameSuffix) => {
+    const { blob, name } = await buildExportZip(variantResults, filenameSuffix)
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    const title = titleSlug(scene)
-    a.download = `${title ? title + '-' : ''}${t.type}-${modelSlug(target)}${filenameSuffix}-${exportTimestamp()}.zip`
+    a.download = name
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -894,10 +954,10 @@ export default function App() {
     const successful = results.filter(r => r.text)
     if (successful.length > 1) {
       for (let i = 0; i < results.length; i++) {
-        if (results[i].text) await buildExportZip([results[i]], `-variant-${i + 1}`)
+        if (results[i].text) await downloadExportZip([results[i]], `-variant-${i + 1}`)
       }
     } else {
-      await buildExportZip(results, '')
+      await downloadExportZip(results, '')
     }
   }
 
@@ -920,24 +980,63 @@ export default function App() {
     }
   }
 
-  // Pushes one generated prompt to the Prompt Enhancer Bridge node pack in ComfyUI,
-  // uploading the current image(s) first so the shot can name them by their input/
-  // filename. A workflow wired to the bridge nodes then picks it all up on the next run.
-  const sendShotToComfy = async (idx) => {
+  // Sends this result (with the current inputs, without renders) to the open ComfyUI tab,
+  // which fills its loaded workflow and queues it — the export ZIP without the file.
+  const refKeys = () => imgs.refImages.map(im => im.hash || imageHash(im.base64)).join(',')
+
+  // A film send: one prompt as `count` takes with their own seeds. A re-roll
+  // (an earlier take's prompt again) leaves the clip's own prompt as it is.
+  const sendFilmTakes = async ({ clipIndex: i, text, count, seconds, reroll = false }) => {
+    const blocker = sendBlocker(film, i)
+    if (blocker) throw new Error(blocker)
+    // one resolution for the whole film: a chain cannot change size
+    const format = film.format || { ratioId: h3RatioId, megapixels: comfyCfg.megapixels, refs: refKeys() }
+    const takes = Array.from({ length: count }, () => {
+      const id = Math.random().toString(36).slice(2, 7)
+      return { id, outputName: takeOutputName(film, i, id), seed: Math.floor(Math.random() * 2 ** 32) }
+    })
+    const result = { text, images: [], video: null }
+    // the length this take is rendered at, which for a re-roll may not be the clip's current one
+    const sized = updateClip(film, i, { seconds })
+    const { blob } = await buildExportZip(takes.map(() => result), '', takes.map((tk, k) => ({
+      sceneTitle: `Clip ${i + 1} · take ${k + 1}`,
+      outputName: tk.outputName,
+      durationSec: seconds,
+      chain: takeChain(sized, i, tk.seed),
+      ...resolutionFields(presetById(format.ratioId, t.resolutions) || t.resolutions[0], format.megapixels),
+    })))
+    const { runId } = await sendFilm(blob, comfyCfg.url)
+    filmApi.setFilm(f => ({
+      ...f,
+      format,
+      title: f.title || titleSlug(scene) || '',
+      clips: f.clips.map((c, k) => k !== i ? c : {
+        ...c, ...(reroll ? {} : { prompt: text, historyId: lastSavedEntryIdRef.current }),
+        takes: [...c.takes, ...takes.map(tk => ({ ...tk, runId, prompt: text, seconds, video: null, latent: null, error: '' }))],
+      }),
+    }))
+    filmApi.remember(film.id)
+  }
+
+  const rerollTake = async (take) => {
+    const i = filmApi.index
+    filmApi.setError('')
+    try {
+      await sendFilmTakes({ clipIndex: i, text: take.prompt, count: 1, seconds: take.seconds ?? film.clips[i].seconds, reroll: true })
+    } catch (e) {
+      filmApi.setError(e.message)
+    }
+  }
+
+  const sendResultToComfy = async (idx) => {
     if (!results[idx]?.text) return
     setComfySendStatus({ state: 'sending', idx })
     try {
-      const images = { first: '', mid: '', last: '', ref: [] }
-      for (const img of currentImages()) {
-        // Prefer the name ComfyUI reports back — it, not ours, is what landed in input/.
-        const name = await uploadComfyImage(img.base64, img.name, 'image/jpeg', comfyCfg.url) || img.name
-        if (img.role === 'ref') images.ref.push(name)
-        else images[img.role] = name
+      if (film) await sendFilmTakes({ clipIndex: filmApi.index, text: results[idx].text, count: takeCount, seconds: film.clips[filmApi.index].seconds })
+      else {
+        const { blob } = await buildExportZip([{ ...results[idx], images: [], video: null }], '')
+        await sendFilm(blob, comfyCfg.url)
       }
-      await sendComfyShot(
-        { positive: results[idx].text, negative, target, duration, frameMode, images },
-        comfyCfg.url, comfyCfg.slot,
-      )
       setComfySendStatus({ state: 'done', idx })
       setTimeout(() => setComfySendStatus(prev =>
         prev.state === 'done' && prev.idx === idx ? { state: 'idle', idx: null } : prev), 2500)
@@ -1284,30 +1383,6 @@ export default function App() {
     return runWriterCall({ user: admin.userMsg, system: admin.system, snapshot: admin.snapshotRef.current, h3Mode: admin.h3ModeRef.current })
   }
 
-  const insertCameraMarker = (move) => {
-    const marker = `[camera: ${move.prompt}]`
-    const ta = sceneTextareaRef.current
-    setFlashId(move.id)
-    setTimeout(() => setFlashId(id => id === move.id ? null : id), 600)
-    if (!ta) {
-      setScene(s => s + (s && !/\s$/.test(s) ? ' ' : '') + marker + ' ')
-      return
-    }
-    const start = ta.selectionStart ?? scene.length
-    const end = ta.selectionEnd ?? scene.length
-    const before = scene.slice(0, start)
-    const after = scene.slice(end)
-    const needsLeadingSpace = before.length > 0 && !/\s$/.test(before)
-    const needsTrailingSpace = after.length > 0 && !/^\s/.test(after)
-    const insertText = (needsLeadingSpace ? ' ' : '') + marker + (needsTrailingSpace ? ' ' : '')
-    const newValue = before + insertText + after
-    const newCursor = before.length + insertText.length
-    setScene(newValue)
-    requestAnimationFrame(() => {
-      ta.focus()
-      ta.setSelectionRange(newCursor, newCursor)
-    })
-  }
   const switchMode = (m) => {
     abortAllVideos()
     setFrameMode(m)
@@ -1384,6 +1459,7 @@ export default function App() {
   // description yet under its role. Frame-mode (LTX) captions are never stored
   // per image, so those always need it.
   const needsVisionCall = () => {
+    if (activeVideo && !knownVideoDescription(imageMeta, imageHash(activeVideo.base64))) return true
     const undescribed = (im, roleId) => !knownRefCaption(im, imageMeta, roleId, im.hash || imageHash(im.base64))
     if (frameMode === 'ref') {
       const rid = (im) => (MINIMAX_H3_REF_ROLES.find(r => r.id === im.role) || MINIMAX_H3_REF_ROLES[0]).id
@@ -1399,7 +1475,7 @@ export default function App() {
     const s = src || {
       frameMode, scene,
       refImages: imgs.refImages, firstImg: imgs.firstImg, midImg: imgs.midImg,
-      lastImg: imgs.lastImg, refAudios: imgs.refAudios,
+      lastImg: imgs.lastImg, refAudios: imgs.refAudios, refVideo: activeVideo,
       targetType: t.type, visionPromptSingle: t.visionPrompt, visionModel: effectiveVision,
     }
     const model = s.visionModel || effectiveVision
@@ -1476,7 +1552,27 @@ export default function App() {
       // it so the writer isn't left guessing which subject it belongs to.
       // RefMod-bound voices are emitted by runWriter next to the RefMod lines.
       const audioBlock = buildAudioBlock(s.refAudios, { refs, roleLabel, only: 'rest' })
-      const text = audioBlock ? `${imageBlock}\n\n${audioBlock}` : imageBlock
+      // The reference video: one call over sampled frames (cached like any caption).
+      let videoBlock = ''
+      if (s.refVideo) {
+        // The saved full description is used as-is; only the wanted sections go on.
+        const hash = imageHash(s.refVideo.base64)
+        let described = knownVideoDescription(imageMeta, hash)
+        if (described) stats.reused = (stats.reused || 0) + 1
+        else {
+          // Not cachedVision: the saved record is the memory, and "Describe again"
+          // must really ask again.
+          const frames = await sampleRefVideoFrames(s.refVideo)
+          described = (await callOllama(model, refVideoVisionContent(s.refVideo, frames), VISION_PROMPT_REF_VIDEO, cfg, 0.3)).text
+          stats.fresh++
+          // Not if one was typed and saved while the model was working.
+          if (!knownVideoDescription(imageMetaRef.current, hash)) saveVideoDescription(hash, described).catch(() => {})
+        }
+        const wanted = selectSections(described, s.refVideo)
+        if (!wanted) throw new Error(REF_VIDEO_UNSPLIT_MESSAGE)
+        videoBlock = buildRefVideoBlock(s.refVideo, wanted)
+      }
+      const text = [imageBlock, videoBlock, audioBlock].filter(Boolean).join('\n\n')
       return { text, stats: condensed ? { ...stats, condensed: true } : stats }
     }
     let system, content
@@ -1574,6 +1670,7 @@ export default function App() {
     frameMode: h.frameMode,
     refImages: Array.isArray(h.refImages) ? h.refImages : null,
     firstImg: h.firstImg, midImg: h.midImg, lastImg: h.lastImg, refAudios: refAudiosFromSnap(h.refAudio),
+    refVideo: refVideoFromSnap(h.refVideo),
     scene: h.scene || '',
     targetType: TARGETS[h.target]?.type,
     visionPromptSingle: TARGETS[h.target]?.visionPrompt,
@@ -1584,6 +1681,7 @@ export default function App() {
   // bytes (restore/startAdapt fetch the inline entry to get those).
   const entryHasStoredImages = (h) =>
     (Array.isArray(h.refImages) && h.refImages.some(im => im && (im.url || im.blobRef || im.base64))) ||
+    !!(h.refVideo && (h.refVideo.url || h.refVideo.blobRef || h.refVideo.base64)) ||
     [h.firstImg, h.midImg, h.lastImg].some(im => im && typeof im === 'object' && (im.url || im.blobRef || im.base64))
 
   // `opts.autoRun` is set by the history card's "→ Text2Video" shortcut — it
@@ -1663,7 +1761,9 @@ export default function App() {
     setGlobalError(''); setCopied(null); setCaption(''); setSavedCaption(''); setVisionStats(null); setAdaptSourceOverride(null); admin.setPending(false)
 
     const stylePart = buildStylePart({
-      style, creativity, targetType: t.type, showDialogue: show.dialogue, dialogue, delivery, negative,
+      style, creativity, targetType: t.type, showDialogue: show.dialogue, negative,
+      // a later film clip must not speak the typed line again
+      ...(film && filmApi.index > 0 ? { dialogue: '', delivery: '' } : { dialogue, delivery }),
       spokenLang: show.spokenLang ? spokenLangId : null,
       loras: activeLoras, refMods: activeRefMods, refModLabels: refModVirtual, targetId: target,
     })
@@ -1743,6 +1843,37 @@ export default function App() {
     craftRules: target === 'minimax_h3' ? cfg.craftRules !== false : undefined,
   })
 
+  // What a kept take actually shows, for writing the next film clip.
+  describeClipRef.current = async (video) => {
+    if (!effectiveVision) throw new Error('no vision model selected')
+    const frames = await sampleRefVideoFrames(video, seenFrameTimes)
+    const content = frames.flatMap(f => [
+      { type: 'text', text: `Frame at ${f.t}s:` },
+      { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: f.base64 } },
+    ])
+    // not cached: six frames make a cache key too long for the sidecar, and "Look again" should look again
+    const { text } = await callOllama(effectiveVision, content, VISION_PROMPT_FILM_END, cfg, 0.3)
+    unloadAfterRun(cfg)
+    if (text.length < 400 && /^\s*(i'?m sorry|i am sorry|i can'?t|i cannot|i won'?t)/i.test(text)) throw new Error('the vision model refused')
+    return text.trim()
+  }
+
+  const nextFilmClip = (continues) => { filmApi.next(continues); setResults([]); setCaption(''); setSavedCaption('') }
+  // Opening a film also restores the settings and references its last clip was written with.
+  const openFilm = (id) => {
+    const f = filmApi.films.find(x => x.id === id)
+    const entry = history.find(h => h.id === [...(f?.clips || [])].reverse().find(c => c.historyId)?.historyId)
+    filmApi.open(id)
+    if (entry) restore(entry)
+  }
+  // The result box follows the selected clip, so → ComfyUI never sends another clip's prompt.
+  const selectFilmClip = (i) => {
+    filmApi.select(i)
+    const text = film.clips[i].prompt
+    setResults(text ? [{ label: `clip ${i + 1}`, text, saved: text, usage: null, loading: false, error: '', h3Mode: h3ModeFor(frameMode, !!imgs.firstImg) }] : [])
+  }
+  const startFilm = () => { filmApi.start(generateId()); setResults([]); setCaption(''); setSavedCaption('') }
+
   const runWriter = async (frameDescription, stylePart, lengthPart, hasImg, opts = null) => {
     // Active RefMods are virtual Ref2VA references ("RefMod <Subject 1>" lines, no
     // image / no <Picture n>): appended to the reference block so the writer defines
@@ -1759,11 +1890,16 @@ export default function App() {
     const wb = tcaps.structured && show.dialogue && !dialogue.trim() && sceneRequestsSpeech(scene)
       ? wordBudget(syllableBudget(duration, '', show.spokenLang ? spokenLangId : null)) : null
     const speechBudget = wb ? `\n\nSpeech budget: about ${wb[0]}–${wb[1]} spoken words fit this clip (rule 6c) — put them all in one shot.` : ''
+    // a queued run is its own job, never part of the open film
+    const filmClip = opts?.queue ? null : film?.clips[filmApi.index]
     const userText = buildWriterUserText({
-      target, targetType: t.type, frameMode, scene, duration,
+      target, targetType: t.type, frameMode,
+      scene: filmClip && filmApi.index > 0 ? (filmClip.direction.trim() || 'Continue the film (see the block about it below).') : scene,
+      duration: filmClip ? `${clipPlan(filmClip).lengthSec} seconds` : duration,
       frameDescription: writerFrameDescription, hasImg, refModsOnly: !!refModLines && !frameDescription,
-      ratio: selectedRatio, soundscape, music,
-      stylePart: stylePart + speechBudget, lengthPart,
+      // an open film keeps the shape it was first rendered in
+      ratio: (filmClip && film.format && selectedRatio && presetById(film.format.ratioId, t.resolutions)) || selectedRatio, soundscape, music,
+      stylePart: stylePart + speechBudget + (filmClip ? `\n\n${filmMessageBlock(film, filmApi.index)}` : ''), lengthPart,
       // Derived from the same list captionImages() described — so a lone
       // reference with no primary card still carries its role.
       refRole: t.type === 'image' && hasImg ? imageRoleOf(stillImageRefs(workspace)[0]) : null,
@@ -1784,7 +1920,7 @@ export default function App() {
       return { ok: false, error: 'paused for admin review' }
     }
 
-    return runWriterCall({ user: userText, system: systemPromptFor(t, frameMode, cfg.craftRules !== false, effectiveWriter), snapshot, h3Mode })
+    return runWriterCall({ user: userText, system: systemPromptFor(t, frameMode, cfg.craftRules !== false, effectiveWriter) + (opts?.queue && film ? videoAddendum.replace(H3_CHAIN_ADDENDUM, '') : videoAddendum), snapshot, h3Mode })
   }
 
   // Assigns enhanceRef every render (like resultsRef.current = results above),
@@ -1806,7 +1942,7 @@ export default function App() {
       const { text: raw } = await callOllama(
         effectiveWriter,
         buildRefineUserText({ currentPrompt: r.text, instruction, scene, caption, h3Mode: r.h3Mode, targetLabel: t.label }),
-        systemPromptFor(t, frameMode, cfg.craftRules !== false, effectiveWriter) + REFINE_SYSTEM_ADDENDUM,
+        systemPromptFor(t, frameMode, cfg.craftRules !== false, effectiveWriter) + videoAddendum + REFINE_SYSTEM_ADDENDUM,
         cfg, cfg.temperature)
       const text = repairWriterOutput(raw, r.h3Mode)
       if (!text.trim()) throw new Error('The model returned an empty prompt.')
@@ -1861,6 +1997,16 @@ export default function App() {
     await runWriter(caption, stylePart, lengthPart, hasImgNow)
   }
   const canGenerate = canGenerateFrom(workspace)
+  // The folded Audio group must still say so when the line won't fit the clip.
+  const dialogueTooLong = (() => {
+    if (!show.dialogue || !dialogue.trim()) return false
+    const b = syllableBudget(duration, dialogue, show.spokenLang ? spokenLangId : null)
+    return b.max != null && b.count > b.max
+  })()
+  // The result column scrolls on its own: bring a new run or an Adapt into view.
+  useEffect(() => {
+    if (isLoading || adaptSourceOverride) outputColRef.current?.scrollTo?.({ top: 0 })
+  }, [isLoading, adaptSourceOverride?.ts])
   // MiniMax H3 "Manual mode" (src/manualH3.js) — write the H3 prompt yourself,
   // zero AI calls. Gates every AI-pipeline-only affordance below it.
   const manualUI = manualMode && target === 'minimax_h3'
@@ -1912,21 +2058,23 @@ export default function App() {
         : 'e.g. A woman walks through a rainy night market in Tokyo, stops at a noodle stall'
 
   const selectedRatio = tcaps.ratioPicker ? (presetById(h3RatioId, t.resolutions) || t.resolutions[0]) : null
+  const ratioPickerShown = frameMode === 'ref' || (frameMode === 'single' && !imgs.firstImg)
+  const megapixelsPicker = (
+    <MegapixelsPicker
+      value={comfyCfg.megapixels} onChange={v => setComfyCfg({ ...comfyCfg, megapixels: v })}
+      preset={ratioPickerShown ? selectedRatio : null} />
+  )
   const ratioPicker = tcaps.ratioPicker ? (
-    <div style={{ marginBottom: 14 }}>
-      <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-        Aspect Ratio <span style={{ color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0 }}>(no exact frame to derive it from — pick one explicitly)</span>
+    <div className="mb-14">
+      <label className="label-section">
+        Aspect Ratio <Hint>no exact frame to derive it from — pick one explicitly</Hint>
       </label>
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+      <div className="row-wrap">
         {t.resolutions.map(p => (
-          <button key={p.id} onClick={() => setH3RatioId(p.id)} title={p.note} style={btn(h3RatioId === p.id)}>{p.label}</button>
+          <button key={p.id} onClick={() => setH3RatioId(p.id)} title={p.note} style={btn(selectedRatio.id === p.id)}>{aspectParts(p).token}</button>
         ))}
       </div>
-      {!h3RatioId && (
-        <p style={{ fontSize: 13, color: 'var(--pe-warn)', margin: '4px 0 0', lineHeight: 1.5 }}>
-          No ratio picked — defaulting to {selectedRatio.label}.
-        </p>
-      )}
+      {megapixelsPicker}
     </div>
   ) : null
 
@@ -2138,24 +2286,21 @@ export default function App() {
   // belong together, before the scene text — see MinimaxRefPanel.jsx); every
   // other target keeps them at their original position, byte-identical to
   // before this existed, since exactly one of the two render sites fires.
+  const frameModeHint = (t.frameModeOptions || DEFAULT_FRAME_MODE_OPTIONS).find(o => o.id === frameMode)?.hint
   const frameModePicker = show.frameMode ? (
-    <div style={{ marginBottom: 14 }}>
-      <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Image Input</label>
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+    <div className="mb-14">
+      <label className="label-section">Image Input{frameModeHint && <Hint key={frameMode}>{frameModeHint}</Hint>}</label>
+      <div className="row-wrap">
         {(t.frameModeOptions || DEFAULT_FRAME_MODE_OPTIONS).map(o => (
           <button key={o.id} onClick={() => switchMode(o.id)} style={btn(frameMode === o.id)}>{o.label}</button>
         ))}
       </div>
-      {(() => {
-        const hint = (t.frameModeOptions || DEFAULT_FRAME_MODE_OPTIONS).find(o => o.id === frameMode)?.hint
-        return hint ? <p style={{ fontSize: 13, color: 'var(--pe-ink-3)', margin: '6px 0 0', lineHeight: 1.5 }}>{hint}</p> : null
-      })()}
     </div>
   ) : null
 
-  const imageInputBlock = showImage ? (
-    <>
-      <HistoryImageGallery history={history} onPick={galleryActions.pick} pickHint={galleryPickHint}
+  const imageLibrary = showImage ? (
+    <HistoryImageGallery history={history}
+      pickBlocked={refMode && imgs.refImages.length >= tcaps.refImages ? 'All reference image slots are full.' : ''} onPick={galleryActions.pick} pickHint={galleryPickHint}
         onSaveCaption={galleryActions.saveCaption} onSaveRefImageCaption={galleryActions.saveRefImageCaption}
         onDescribeRefImage={galleryActions.describeRefImage}
         library={library} onAddLibraryImages={addLibraryImages} onRemoveLibraryImage={removeLibraryImage}
@@ -2163,9 +2308,14 @@ export default function App() {
         onDescribeLibraryImage={galleryActions.describeLibraryImage}
         imageMeta={imageMeta} onSaveImageCaption={galleryActions.saveImageCaption}
         onSetImageRole={galleryActions.setImageRole} onDescribeImage={galleryActions.describeImage} />
+  ) : null
+
+  const imageInputBlock = showImage ? (
+    <>
+      {frameMode !== 'ref' && imageLibrary}
       {t.type === 'image' || frameMode === 'single' ? (
         <>
-          {!imgs.firstImg && ratioPicker}
+          {!imgs.firstImg && target !== 'minimax_h3' && ratioPicker}
           <ImagePanel key={`${target}-single`} label="Reference Image" hint="(optional)" onChange={imgs.setFirstImg} presets={t.resolutions} showTwoStage={show.twoStage} presetNote={t.presetNote} seed={imgs.seeds.first}
             roleValue={t.type === 'image' ? imageRoleOf(imgs.firstImg) : undefined} onRoleChange={t.type === 'image' ? onImageRoleChange : undefined} />
           {t.type === 'image' && tcaps.imageRefs > 0 && (
@@ -2177,8 +2327,9 @@ export default function App() {
         <ImagePanel key={`${target}-lastonly`} label="Last Frame" hint="(clip ends here)" onChange={imgs.setFirstImg} presets={t.resolutions} showTwoStage={show.twoStage} seed={imgs.seeds.first} />
       ) : frameMode === 'ref' ? (
         <>
-          {ratioPicker}
-          <MinimaxRefPanel images={imgs.refImages} onChange={imgs.setRefImages} audios={imgs.refAudios} onAudiosChange={imgs.setRefAudios} loras={loras} activeLoraIds={activeLoraIds} manualMode={manualUI} duration={duration}
+          {target !== 'minimax_h3' && ratioPicker}
+          <MinimaxRefPanel imageLibrary={imageLibrary} images={imgs.refImages} onChange={imgs.setRefImages} audios={imgs.refAudios} onAudiosChange={imgs.setRefAudios} video={imgs.refVideo} onVideoChange={imgs.setRefVideo}
+            videoLibraryProps={videoLibraryProps} loras={loras} activeLoraIds={activeLoraIds} manualMode={manualUI} duration={duration}
             voiceLibrary={voiceLibrary} onAddVoiceLibraryFiles={addVoiceLibraryFiles} onRemoveVoiceLibraryItem={removeVoiceLibraryItem}
             onRenameVoiceLibraryCharacter={renameVoiceLibraryCharacter} onSaveAudioToVoiceLibrary={saveAudioToVoiceLibrary}
             refModSubjects={refModVirtual.filter(l => l.tag === 'Subject').map(l => ({ key: refModVoiceKey(l.refMod.id), label: l.label, name: l.refMod.name }))} />
@@ -2197,6 +2348,201 @@ export default function App() {
       )}
     </>
   ) : null
+
+  const outputBlock = (
+      <div className="mb-18">
+        <label className="label-section">Output</label>
+        <div style={{ display: 'flex', gap: 6 }}>
+          {OUTPUT_COUNT_OPTIONS.map(o => (
+            <button key={o.value} onClick={() => setOutputCount(o.value)} style={btn(outputCount === o.value)}>{o.label}</button>
+          ))}
+        </div>
+        {outputCount === 3 && <p style={{ fontSize: 13, color: 'var(--pe-ink-3)', margin: '6px 0 0' }}>Vision runs once; the writer then runs 3× at temperatures {VARIANT_TEMPS.join(' / ')}, each with a short literal → balanced → bold phrasing nudge so variants stay distinct even on models that ignore temperature.</p>}
+      </div>
+  )
+  const durationBlock = (show.duration && (
+        <div className="mb-18">
+          <label className="label-section">Duration<Hint>{t.durationHint || (<>Sweet spot: <span className="text-accent">≤10s renders cleanest</span>. 12–20s can show subject drift — consider the Extend workflow (e.g. 8s + 8s) for longer clips.</>)}</Hint></label>
+          <div className="row-wrap">
+            {(t.durations || DURATION_OPTIONS).map(o => (
+              <button key={o.value} onClick={() => setDuration(o.value)} style={btn(duration === o.value)}>{o.label}</button>
+            ))}
+          </div>
+        </div>
+      ))
+  const styleBlock = (!manualUI && (
+      <div className="mb-18">
+        <label className="label-section">{t.type === 'image' ? 'Style' : 'Scene Style'}</label>
+        <div className="row-wrap">
+          {STYLE_OPTIONS.map(o => (
+            <button key={o.id} onClick={() => setStyle(o.id)} title={o.hint} style={btn(style === o.id)}>{o.label}</button>
+          ))}
+        </div>
+      </div>
+      ))
+  const creativityBlock = (!manualUI && (
+      <div className="mb-18">
+        <label className="label-section">{t.type === 'image' ? 'Image Fidelity' : 'Creativity'}</label>
+        <div className="row-wrap">
+          {CREATIVITY_OPTIONS.map(o => (
+            <button key={o.id} onClick={() => setCreativity(o.id)} title={o.hint} style={btn(creativity === o.id)}>{o.label}</button>
+          ))}
+        </div>
+        <p style={{ fontSize: 13, color: 'var(--pe-ink-3)', margin: '6px 0 0', lineHeight: 1.5 }}>
+          {t.type === 'image'
+            ? 'How closely the prompt recreates your reference image vs. invents something new.'
+            : t.type === 'text'
+              ? 'How much the delivery pushes beyond a plain, literal reading of the idea.'
+              : 'How inventive the proposed motion and atmosphere should be — the first frame itself always stays fixed.'}
+        </p>
+      </div>
+      ))
+  const lengthBlock = (!manualUI && (
+      <div className="mb-18">
+        <label className="label-section">Prompt Length</label>
+        <div className="row-wrap">
+          {PROMPT_LENGTH_OPTIONS.map(o => (
+            <button key={o.id} onClick={() => setPromptLength(o.id)} title={o.hint} style={btn(promptLength === o.id)}>{o.label}</button>
+          ))}
+        </div>
+      </div>
+      ))
+  const sceneBlock = (
+      <div className="mb-18">
+        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          {sceneLabel}{' '}
+          {sceneHint && <Hint>{sceneHint.replace(/^\(|\)$/g, '')}</Hint>}
+          {target === 'minimax_h3' && (
+            <button
+              onClick={() => {
+                const next = !manualMode
+                setManualMode(next)
+                // Drop the seed straight into the field so there's real,
+                // editable text to work from — but only ever onto a blank
+                // field, never over something already typed.
+                if (next && !scene.trim()) {
+                  setScene(buildManualSeed(imgs.refImages, imgs.refAudios))
+                }
+                // Soundscape is required in Manual mode (nothing invents it —
+                // see the assembler's validation) — seed a neutral starting
+                // value the same way, only over a blank field, so the very
+                // first "Assemble prompt" click doesn't fail on an empty
+                // required field the user hasn't been asked to fill in yet.
+                if (next && !soundscape.trim()) {
+                  setSoundscape('Quiet room tone.')
+                }
+              }}
+              title="Write the H3 prompt yourself, in H3's own tag syntax — no AI rewriting, no vision/writer calls"
+              style={{ ...btn(manualMode), marginLeft: 'auto', textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}
+            >
+              ✍ Write it yourself
+            </button>
+          )}
+        </div>
+        <textarea value={scene} onChange={e => setScene(e.target.value)} placeholder={scenePlaceholder} rows={manualUI ? 10 : 4}
+          style={{ width: '100%', boxSizing: 'border-box', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '12px 14px', color: 'var(--pe-ink)', fontSize: 14, resize: 'vertical', outline: 'none', lineHeight: 1.6, transition: 'border-color 0.15s', fontFamily: manualUI ? 'ui-monospace, SFMono-Regular, Menlo, monospace' : 'inherit' }}
+ />
+        {manualUI && (
+          <div style={{ fontSize: 12.5, color: 'var(--pe-ink-3)', marginTop: 6, lineHeight: 1.5 }}>
+            Tags: {frameMode === 'ref' ? MANUAL_H3_LEGEND_REF : MANUAL_H3_LEGEND_DEFAULT}
+          </div>
+        )}
+        {manualUI && manualWarnings.length > 0 && (
+          <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {manualWarnings.map((w, i) => (
+              <div key={i} style={{ fontSize: 13, color: 'var(--pe-warn)', lineHeight: 1.5 }}>⚠ {w}</div>
+            ))}
+          </div>
+        )}
+      </div>
+  )
+  const avoidBlock = (!manualUI && (
+      <div className="mb-18">
+        <label className="label-section">
+          Avoid <Hint>optional — things to keep out of the result, e.g. "text, watermark", or a likely mistake to correct, e.g. "blue car", "horse in background"</Hint>
+        </label>
+        <textarea value={negative} onChange={e => setNegative(e.target.value)} placeholder="e.g. text, watermark, blue car, horse in background" rows={1}
+          className="textarea-card"
+ />
+      </div>
+      ))
+  const loraBlock = (targetTakesLoras(target) && (
+        <Fold id="lora" title="LoRA triggers"
+          summary={activeLoras.map(l => l.name?.trim() || l.trigger?.trim() || 'unnamed').join(', ') || 'none active'}>
+        <LoraPanel bare
+          loras={loras} activeIds={activeLoraIds} kinds={null} editable={!isLoading}
+          onToggle={toggleLora} onSaveLoras={saveLoraLibrary}
+          subjects={loraSubjects} onSubjectChange={setLoraSubject}
+          strengths={loraStrengths} onStrengthChange={setLoraStrength}
+          comfyUrl={comfyCfg.url} />
+        </Fold>
+      ))
+  const refModBlock = (targetTakesRefMods(target) && (
+        <RefModPanel
+          refMods={refMods} activeIds={activeRefModIds} editable={!isLoading}
+          onToggle={toggleRefMod} onSaveRefMods={saveRefModLibrary}
+          subjects={refModSubjects} onSubjectChange={setRefModSubject}
+          comfyUrl={comfyCfg.url}
+          onDescribe={(base64, mediaType, r) => describeRefModImage(
+            async (model, content, sys) => cachedVision(content, sys, { fromCache: 0, fresh: 0 }, model),
+            { model: effectiveVision, base64, mediaType, hint: (r.note || r.name || '').trim() },
+            VISION_PROMPT_SCRIPTWRITER)} />
+      ))
+  const spokenBlock = (show.spokenLang && !manualUI && (
+        <div className="mb-18">
+          <label className="label-section">
+            Spoken Language <Hint>the language everyone in the video speaks — dialogue you type is translated into it</Hint>
+          </label>
+          <div className="row-wrap">
+            {SPOKEN_LANGUAGES.map(l => (
+              <button key={l.id} onClick={() => setSpokenLangId(l.id)} style={btn(spokenLangId === l.id)} title={l.label}>{l.short}</button>
+            ))}
+          </div>
+        </div>
+      ))
+  const dialogueBlock = (show.dialogue && !manualUI && (
+        <div className="mb-18">
+          <label className="label-section">
+            Dialogue <Hint>optional — spoken aloud; needs 8s+ for more than a few words</Hint>
+          </label>
+          <textarea value={dialogue} onChange={e => setDialogue(e.target.value)} placeholder="Exact words to be spoken, e.g.  We need to leave. Now." rows={2}
+            className="textarea-card"
+ />
+          {dialogue.trim() && (() => {
+            const b = syllableBudget(duration, dialogue, show.spokenLang ? spokenLangId : null)
+            const over = b.max != null && b.count > b.max
+            return (
+              <div style={{ fontSize: 13, color: over ? 'var(--pe-warn)' : 'var(--pe-ink-3)', marginTop: 6, lineHeight: 1.5 }}>
+                {b.count} syllable{b.count === 1 ? '' : 's'}
+                {b.max != null && (
+                  <> · budget ≈{b.min}–{b.max} for a {b.seconds}s clip ({b.langLabel} pacing, ~{b.spsLo}–{b.spsHi} syll/s)</>
+                )}
+                {over && ' — too many syllables for this duration; speech may rush or get cut. Trim the line or pick a longer duration.'}
+              </div>
+            )
+          })()}
+          <input value={delivery} onChange={e => setDelivery(e.target.value)}
+            placeholder="Delivery / voice / accent (optional) — e.g. calm and slow, urgent whisper, British accent"
+            style={{ width: '100%', boxSizing: 'border-box', marginTop: 8, background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '9px 14px', color: 'var(--pe-ink)', fontSize: 13, outline: 'none', transition: 'border-color 0.15s' }}
+ />
+        </div>
+      ))
+  const soundBlock = (tcaps.audioFields && (
+        <div className="mb-18">
+          <label className="label-section">
+            Ambient Sound <Hint>{manualUI ? 'Required in Manual mode — nothing invents this; type "silence" for none' : 'optional — overall_soundscape: ambience, physical sounds; leave blank to let the writer invent it'}</Hint>
+          </label>
+          <textarea value={soundscape} onChange={e => setSoundscape(e.target.value)} placeholder="e.g. steady ventilation hum, quiet servo motors, a soft mechanical click" rows={2}
+            className="textarea-card"
+ />
+          <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', margin: '14px 0 8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            Music <Hint>optional — non_diegetic_music, audience-only; leave blank to let the writer decide, or type "none" for silence</Hint>
+          </label>
+          <textarea value={music} onChange={e => setMusic(e.target.value)} placeholder='e.g. sparse electronic pulse, moderate tempo, restrained low synth bass — or "none"' rows={2}
+            className="textarea-card"
+ />
+        </div>
+      ))
 
   return (
     <div style={{ fontFamily: 'var(--pe-font)', minHeight: '100vh', color: 'var(--pe-ink)' }}>
@@ -2220,14 +2566,14 @@ export default function App() {
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '360px minmax(0, 900px) minmax(420px, 760px)', gap: 28, padding: 24, alignItems: 'start', justifyContent: 'center', maxWidth: 2200, margin: '0 auto' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'clamp(250px, 20vw, 360px) minmax(0, 900px) ' + (t.type === 'scriptwriter' ? 'minmax(420px, 760px)' : 'minmax(0, 900px)'), gap: 28, padding: 24, alignItems: 'start', justifyContent: 'center', maxWidth: 2200, margin: '0 auto' }}>
 
       {/* ================= LEFT RAIL ================= */}
       <div style={{ gridColumn: '1', display: 'flex', flexDirection: 'column', background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 12, padding: 20 }}>
 
       {/* Target */}
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Generate for</label>
+      <div className="mb-18">
+        <label className="label-section">Generate for</label>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           {RAIL_GROUPS.map((grp, gi) => (
             <div key={grp.label} style={{
@@ -2262,11 +2608,11 @@ export default function App() {
       </div>
 
       {/* Project — tags each new generation so History can group them */}
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-          Project <span style={{ color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0 }}>· new generations are saved here</span>
+      <div className="mb-18">
+        <label className="label-section">
+          Project <span className="label-aside">· new generations are saved here</span>
         </label>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className="row-center">
           <select
             value={activeProject}
             onChange={e => { e.target.value === '__new__' ? createProject() : setActiveProject(e.target.value) }}
@@ -2287,26 +2633,26 @@ export default function App() {
       {/* Models */}
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
         <div style={{ flex: '1 1 240px' }}>
-          <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Writer model <span style={{ color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0 }}>· builds the prompt</span>
+          <label className="label-section">
+            Writer model <span className="label-aside">· builds the prompt</span>
           </label>
           {models.length > 0
             ? <ModelSelect models={models} value={writerModel} onChange={e => { setWriterModel(e.target.value); rememberModel('writer', e.target.value) }} />
-            : <input style={selStyle} value={writerManual} onChange={e => { setWriterManual(e.target.value); rememberModel('writer', e.target.value.trim()) }} placeholder={isAnthropic(cfg.base) ? 'claude-sonnet-4-6' : isGrok(cfg.base) ? 'grok-4' : isOpenRouter(cfg.base) ? 'anthropic/claude-sonnet-4-6' : isLlamaCpp(cfg.base) ? 'model.gguf' : isLangdock(cfg.base) ? 'claude-sonnet-4-6' : 'mistral-nemo'} spellCheck={false} />}
+            : <input style={selStyle} value={writerManual} onChange={e => { setWriterManual(e.target.value); rememberModel('writer', e.target.value.trim()) }} placeholder={isAnthropic(cfg.base) ? 'claude-sonnet-4-6' : isGrok(cfg.base) ? 'grok-4' : isOpenRouter(cfg.base) ? 'anthropic/claude-sonnet-4-6' : isOpenUncensored(cfg.base) ? 'deepseek-v4.1-flash-1017-uncensored' : isLlamaCpp(cfg.base) ? 'model.gguf' : isLangdock(cfg.base) ? 'claude-sonnet-4-6' : 'mistral-nemo'} spellCheck={false} />}
         </div>
         {showImage && (
           <div style={{ flex: '1 1 240px' }}>
-            <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              Vision model <span style={{ color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0 }}>· reads image inputs</span>
+            <label className="label-section">
+              Vision model <span className="label-aside">· reads image inputs</span>
             </label>
             {models.length > 0
               ? <ModelSelect models={models} value={visionModel} onChange={e => { setVisionModel(e.target.value); rememberModel('vision', e.target.value) }} />
-              : <input style={selStyle} value={visionManual} onChange={e => { setVisionManual(e.target.value); rememberModel('vision', e.target.value.trim()) }} placeholder={isAnthropic(cfg.base) ? 'claude-sonnet-4-6' : isGrok(cfg.base) ? 'grok-4' : isOpenRouter(cfg.base) ? 'anthropic/claude-sonnet-4-6' : isLlamaCpp(cfg.base) ? 'model.gguf' : isLangdock(cfg.base) ? 'claude-sonnet-4-6' : 'qwen2.5vl:7b'} spellCheck={false} />}
+              : <input style={selStyle} value={visionManual} onChange={e => { setVisionManual(e.target.value); rememberModel('vision', e.target.value.trim()) }} placeholder={isAnthropic(cfg.base) ? 'claude-sonnet-4-6' : isGrok(cfg.base) ? 'grok-4' : isOpenRouter(cfg.base) ? 'anthropic/claude-sonnet-4-6' : isOpenUncensored(cfg.base) ? 'deepseek-v4.1-flash-1017-uncensored' : isLlamaCpp(cfg.base) ? 'model.gguf' : isLangdock(cfg.base) ? 'claude-sonnet-4-6' : 'qwen2.5vl:7b'} spellCheck={false} />}
           </div>
         )}
       </div>
 
-      <div style={{ marginTop: 4 }}>
+      <div className="mt-4">
         <ConfigBar cfg={cfg} setCfg={setCfg} models={models} modelStatus={modelStatus}
           reloadModels={configActions.reloadModels} onClearCaptionCache={configActions.clearCaptionCache} />
       </div>
@@ -2350,299 +2696,62 @@ export default function App() {
       ) : (
       <div style={{ gridColumn: '2', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
 
-      {/* Output count */}
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Output</label>
-        <div style={{ display: 'flex', gap: 6 }}>
-          {OUTPUT_COUNT_OPTIONS.map(o => (
-            <button key={o.value} onClick={() => setOutputCount(o.value)} style={btn(outputCount === o.value)}>{o.label}</button>
-          ))}
-        </div>
-        {outputCount === 3 && <p style={{ fontSize: 13, color: 'var(--pe-ink-3)', margin: '6px 0 0' }}>Vision runs once; the writer then runs 3× at temperatures {VARIANT_TEMPS.join(' / ')}, each with a short literal → balanced → bold phrasing nudge so variants stay distinct even on models that ignore temperature.</p>}
-      </div>
-
-      {/* Duration */}
-      {show.duration && (
-        <div style={{ marginBottom: 18 }}>
-          <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Duration</label>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {(t.durations || DURATION_OPTIONS).map(o => (
-              <button key={o.value} onClick={() => setDuration(o.value)} style={btn(duration === o.value)}>{o.label}</button>
-            ))}
-          </div>
-          <p style={{ fontSize: 13, color: 'var(--pe-ink-3)', margin: '6px 0 0', lineHeight: 1.5 }}>
-            {t.durationHint || (<>Sweet spot: <span style={{ color: 'var(--pe-accent-ink)' }}>≤10s renders cleanest</span>. 12–20s can show subject drift — consider the Extend workflow (e.g. 8s + 8s) for longer clips.</>)}
-          </p>
-        </div>
-      )}
-
-      {/* Frame Mode + image/reference input, moved to the top for MiniMax H3
-          only — a reference image's role, LoRA and voice all belong together,
-          before the scene text (see MinimaxRefPanel.jsx). Every other target
-          keeps this at its original position further down, unchanged. */}
-      {target === 'minimax_h3' && <>{frameModePicker}{imageInputBlock}</>}
-
-      {/* Style — an instruction to the writer LLM, nothing left to instruct in Manual mode */}
-      {!manualUI && (
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t.type === 'image' ? 'Style' : 'Scene Style'}</label>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {STYLE_OPTIONS.map(o => (
-            <button key={o.id} onClick={() => setStyle(o.id)} title={o.hint} style={btn(style === o.id)}>{o.label}</button>
-          ))}
-        </div>
-      </div>
-      )}
-
-      {/* Creativity — same reason as Style */}
-      {!manualUI && (
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t.type === 'image' ? 'Image Fidelity' : 'Creativity'}</label>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {CREATIVITY_OPTIONS.map(o => (
-            <button key={o.id} onClick={() => setCreativity(o.id)} title={o.hint} style={btn(creativity === o.id)}>{o.label}</button>
-          ))}
-        </div>
-        <p style={{ fontSize: 13, color: 'var(--pe-ink-3)', margin: '6px 0 0', lineHeight: 1.5 }}>
-          {t.type === 'image'
-            ? 'How closely the prompt recreates your reference image vs. invents something new.'
-            : t.type === 'text'
-              ? 'How much the delivery pushes beyond a plain, literal reading of the idea.'
-              : 'How inventive the proposed motion and atmosphere should be — the first frame itself always stays fixed.'}
-        </p>
-      </div>
-      )}
-
-      {/* Prompt length — same reason as Style */}
-      {!manualUI && (
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Prompt Length</label>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {PROMPT_LENGTH_OPTIONS.map(o => (
-            <button key={o.id} onClick={() => setPromptLength(o.id)} title={o.hint} style={btn(promptLength === o.id)}>{o.label}</button>
-          ))}
-        </div>
-      </div>
-      )}
-
-      {/* Scene — also where the Manual-mode toggle lives, since it decides what
-          this field even means: a hint for the writer, or the literal output text. */}
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-          {sceneLabel}{' '}
-          {sceneHint && <span style={{ color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0 }}>{sceneHint}</span>}
-          {target === 'minimax_h3' && (
-            <button
-              onClick={() => {
-                const next = !manualMode
-                setManualMode(next)
-                // Drop the seed straight into the field so there's real,
-                // editable text to work from — but only ever onto a blank
-                // field, never over something already typed.
-                if (next && !scene.trim()) {
-                  setScene(buildManualSeed(imgs.refImages, imgs.refAudios))
-                }
-                // Soundscape is required in Manual mode (nothing invents it —
-                // see the assembler's validation) — seed a neutral starting
-                // value the same way, only over a blank field, so the very
-                // first "Assemble prompt" click doesn't fail on an empty
-                // required field the user hasn't been asked to fill in yet.
-                if (next && !soundscape.trim()) {
-                  setSoundscape('Quiet room tone.')
-                }
-              }}
-              title="Write the H3 prompt yourself, in H3's own tag syntax — no AI rewriting, no vision/writer calls"
-              style={{ ...btn(manualMode), marginLeft: 'auto', textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}
-            >
-              ✍ Write it yourself
-            </button>
-          )}
-        </label>
-        <textarea ref={sceneTextareaRef} value={scene} onChange={e => setScene(e.target.value)} placeholder={scenePlaceholder} rows={manualUI ? 10 : 4}
-          style={{ width: '100%', boxSizing: 'border-box', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '12px 14px', color: 'var(--pe-ink)', fontSize: 14, resize: 'vertical', outline: 'none', lineHeight: 1.6, transition: 'border-color 0.15s', fontFamily: manualUI ? 'ui-monospace, SFMono-Regular, Menlo, monospace' : 'inherit' }}
-          onFocus={e => e.target.style.borderColor = 'var(--pe-accent)'} onBlur={e => e.target.style.borderColor = 'var(--pe-line)'} />
-        {manualUI && (
-          <div style={{ fontSize: 12.5, color: 'var(--pe-ink-3)', marginTop: 6, lineHeight: 1.5 }}>
-            Tags: {frameMode === 'ref' ? MANUAL_H3_LEGEND_REF : MANUAL_H3_LEGEND_DEFAULT}
-          </div>
-        )}
-        {manualUI && manualWarnings.length > 0 && (
-          <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {manualWarnings.map((w, i) => (
-              <div key={i} style={{ fontSize: 13, color: 'var(--pe-warn)', lineHeight: 1.5 }}>⚠ {w}</div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Avoid — an instruction to the writer LLM, nothing left to instruct in Manual mode */}
-      {!manualUI && (
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-          Avoid <span style={{ color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0 }}>(optional — things to keep out of the result, e.g. "text, watermark", or a likely mistake to correct, e.g. "blue car", "horse in background")</span>
-        </label>
-        <textarea value={negative} onChange={e => setNegative(e.target.value)} placeholder="e.g. text, watermark, blue car, horse in background" rows={2}
-          style={{ width: '100%', boxSizing: 'border-box', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '10px 14px', color: 'var(--pe-ink)', fontSize: 14, resize: 'vertical', outline: 'none', lineHeight: 1.5, transition: 'border-color 0.15s' }}
-          onFocus={e => e.target.style.borderColor = 'var(--pe-accent)'} onBlur={e => e.target.style.borderColor = 'var(--pe-line)'} />
-      </div>
-      )}
-
-      {/* Camera */}
-      {show.camera && (
-        <div style={{ marginBottom: 18 }}>
-          <button
-            onClick={() => setCameraOpen(v => !v)}
-            style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--pe-ink-3)', fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}
-          >
-            <span style={{ fontSize: 13, transition: 'transform 0.2s', display: 'inline-block', transform: cameraOpen ? 'rotate(90deg)' : 'rotate(0deg)' }}>▶</span>
-            Camera
-          </button>
-          {cameraOpen && (
-            <div style={{ marginTop: 12, background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 10, padding: '16px 18px' }}>
-              <p style={{ fontSize: 13, color: 'var(--pe-ink-3)', margin: '0 0 14px', lineHeight: 1.5 }}>
-                Click a move to insert it into your scene at the cursor, e.g. <code style={{ color: 'var(--pe-accent-ink)' }}>[camera: a slow dolly-in toward the subject]</code>.
-                You can also type <code style={{ color: 'var(--pe-accent-ink)' }}>[camera: ...]</code> markers by hand, anywhere in the text, in your own words.
-              </p>
-              {CAMERA_GROUPS.map(g => (
-                <div key={g.group} style={{ marginBottom: 16 }}>
-                  <div style={{ fontSize: 13.5, color: 'var(--pe-ink-3)', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: 8 }}>{g.group}</div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                    {g.moves.map(m => {
-                      const flashed = flashId === m.id
-                      return (
-                        <button key={m.id} title={m.desc} onClick={() => insertCameraMarker(m)}
-                          style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', padding: '5px 10px', borderRadius: 6, border: '1px solid', borderColor: flashed ? 'var(--pe-accent)' : 'var(--pe-line)', background: flashed ? 'var(--pe-accent-bg)' : 'var(--pe-surface)', color: flashed ? 'var(--pe-accent-ink)' : 'var(--pe-ink-3)', fontSize: 13.5, transition: 'all 0.15s' }}>
-                          {flashed ? '✓ Inserted' : m.label}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-              ))}
-              <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--pe-line-soft)' }}>
-                <a href="https://camerapromptsgenerator.vercel.app/" target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, color: 'var(--pe-accent)', textDecoration: 'none' }}>
-                  camerapromptsgenerator.vercel.app ↗
-                </a>
-                <span style={{ fontSize: 13, color: 'var(--pe-line)', marginLeft: 8 }}>— browse more angle & shot references</span>
-              </div>
+      {target === 'minimax_h3' ? (
+        <>
+          <div style={{ marginBottom: 14, padding: '12px 14px 0', background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 10 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', columnGap: 24 }}>
+              {durationBlock}
+              {outputBlock}
             </div>
-          )}
-        </div>
-      )}
-
-      {/* LoRA triggers — character-kind chips hide here specifically in H3 ref
-          mode, where a character LoRA is instead assigned directly on its
-          reference image's own card (MinimaxRefPanel); every other frame mode
-          and every other target still has no other place to set one. */}
-      {targetTakesLoras(target) && (
-        <LoraPanel
-          loras={loras} activeIds={activeLoraIds} kinds={null} editable={!isLoading}
-          onToggle={toggleLora} onSaveLoras={saveLoraLibrary}
-          subjects={loraSubjects} onSubjectChange={setLoraSubject}
-          strengths={loraStrengths} onStrengthChange={setLoraStrength}
-          comfyUrl={comfyCfg.url} />
-      )}
-
-      {/* RefMods — MiniMax H3's MiniMaxH3RefModsLoader node only; opt-in via
-          caps.refMods, so this is a no-op render on every other target. No
-          trigger word (RefMod has none) and no kind concept like LoRA, but
-          the same "which character/subject?" field shows on every active
-          chip, so a note can be attributed to the right person when several
-          RefMods are active at once. */}
-      {targetTakesRefMods(target) && (
-        <RefModPanel
-          refMods={refMods} activeIds={activeRefModIds} editable={!isLoading}
-          onToggle={toggleRefMod} onSaveRefMods={saveRefModLibrary}
-          subjects={refModSubjects} onSubjectChange={setRefModSubject}
-          comfyUrl={comfyCfg.url}
-          onDescribe={(base64, mediaType, r) => describeRefModImage(
-            async (model, content, sys) => cachedVision(content, sys, { fromCache: 0, fresh: 0 }, model),
-            { model: effectiveVision, base64, mediaType, hint: (r.note || r.name || '').trim() },
-            VISION_PROMPT_SCRIPTWRITER)} />
-      )}
-
-      {/* Spoken language — nothing left to drive it in Manual mode; the user
-          wraps <d>[Language] …</d> directly in their own typed prose. */}
-      {show.spokenLang && !manualUI && (
-        <div style={{ marginBottom: 18 }}>
-          <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Spoken Language <span style={{ color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0 }}>(the language everyone in the video speaks — dialogue you type is translated into it)</span>
-          </label>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {SPOKEN_LANGUAGES.map(l => (
-              <button key={l.id} onClick={() => setSpokenLangId(l.id)} style={btn(spokenLangId === l.id)} title={l.label}>{l.short}</button>
-            ))}
+            {/* an input image sets the ratio: no ratio buttons, megapixels still apply */}
+            {ratioPickerShown ? ratioPicker : <div className="mb-14">{megapixelsPicker}</div>}
           </div>
-        </div>
+          {frameModePicker}
+          {imageInputBlock}
+          {sceneBlock}
+          {avoidBlock}
+          {loraBlock}
+          {refModBlock}
+          {!manualUI && (
+            <Fold id="style" title="Style" summary={[STYLE_OPTIONS.find(o => o.id === style)?.label, CREATIVITY_OPTIONS.find(o => o.id === creativity)?.label, PROMPT_LENGTH_OPTIONS.find(o => o.id === promptLength)?.label].filter(Boolean).join(' · ')}>
+              {styleBlock}
+              {creativityBlock}
+              {lengthBlock}
+            </Fold>
+          )}
+          <Fold id="audio" title="Audio" forceOpen={manualUI}
+            summary={[dialogueTooLong && '⚠ dialogue too long', SPOKEN_LANGUAGES.find(l => l.id === spokenLangId)?.short, dialogue.trim() ? `“${dialogue.trim()}”` : 'no dialogue', soundscape.trim() && `sound: ${soundscape.trim()}`, music.trim() && `music: ${music.trim()}`].filter(Boolean).join(' · ')}>
+            {spokenBlock}
+            {dialogueBlock}
+            {soundBlock}
+          </Fold>
+        </>
+      ) : (
+        <>
+          {outputBlock}
+          {durationBlock}
+          {styleBlock}
+          {creativityBlock}
+          {lengthBlock}
+          {sceneBlock}
+          {avoidBlock}
+          {loraBlock}
+          {refModBlock}
+          {spokenBlock}
+          {dialogueBlock}
+          {soundBlock}
+          {frameModePicker}
+          {imageInputBlock}
+        </>
       )}
 
-      {/* Dialogue — in Manual mode, dialogue goes straight into the typed prose
-          as <d>[Language] …</d> (rule 6/6a), so this separate field is inert. */}
-      {show.dialogue && !manualUI && (
-        <div style={{ marginBottom: 18 }}>
-          <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Dialogue <span style={{ color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0 }}>(optional — spoken aloud; needs 8s+ for more than a few words)</span>
-          </label>
-          <textarea value={dialogue} onChange={e => setDialogue(e.target.value)} placeholder="Exact words to be spoken, e.g.  We need to leave. Now." rows={2}
-            style={{ width: '100%', boxSizing: 'border-box', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '10px 14px', color: 'var(--pe-ink)', fontSize: 14, resize: 'vertical', outline: 'none', lineHeight: 1.5, transition: 'border-color 0.15s' }}
-            onFocus={e => e.target.style.borderColor = 'var(--pe-accent)'} onBlur={e => e.target.style.borderColor = 'var(--pe-line)'} />
-          {dialogue.trim() && (() => {
-            const b = syllableBudget(duration, dialogue, show.spokenLang ? spokenLangId : null)
-            const over = b.max != null && b.count > b.max
-            return (
-              <div style={{ fontSize: 13, color: over ? 'var(--pe-warn)' : 'var(--pe-ink-3)', marginTop: 6, lineHeight: 1.5 }}>
-                {b.count} syllable{b.count === 1 ? '' : 's'}
-                {b.max != null && (
-                  <> · budget ≈{b.min}–{b.max} for a {b.seconds}s clip ({b.langLabel} pacing, ~{b.spsLo}–{b.spsHi} syll/s)</>
-                )}
-                {over && ' — too many syllables for this duration; speech may rush or get cut. Trim the line or pick a longer duration.'}
-              </div>
-            )
-          })()}
-          <input value={delivery} onChange={e => setDelivery(e.target.value)}
-            placeholder="Delivery / voice / accent (optional) — e.g. calm and slow, urgent whisper, British accent"
-            style={{ width: '100%', boxSizing: 'border-box', marginTop: 8, background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '9px 14px', color: 'var(--pe-ink)', fontSize: 13, outline: 'none', transition: 'border-color 0.15s' }}
-            onFocus={e => e.target.style.borderColor = 'var(--pe-accent)'} onBlur={e => e.target.style.borderColor = 'var(--pe-line)'} />
-        </div>
-      )}
-
-      {/* Ambient sound + audience-only score, for a target that generates audio */}
-      {tcaps.audioFields && (
-        <div style={{ marginBottom: 18 }}>
-          <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Ambient Sound <span style={{ color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0 }}>
-              {manualUI ? '(required in Manual mode — nothing invents this; type "silence" for none)' : '(optional — overall_soundscape: ambience, physical sounds; leave blank to let the writer invent it)'}
-            </span>
-          </label>
-          <textarea value={soundscape} onChange={e => setSoundscape(e.target.value)} placeholder="e.g. steady ventilation hum, quiet servo motors, a soft mechanical click" rows={2}
-            style={{ width: '100%', boxSizing: 'border-box', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '10px 14px', color: 'var(--pe-ink)', fontSize: 14, resize: 'vertical', outline: 'none', lineHeight: 1.5, transition: 'border-color 0.15s' }}
-            onFocus={e => e.target.style.borderColor = 'var(--pe-accent)'} onBlur={e => e.target.style.borderColor = 'var(--pe-line)'} />
-          <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', margin: '14px 0 8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Music <span style={{ color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0 }}>(optional — non_diegetic_music, audience-only; leave blank to let the writer decide, or type "none" for silence)</span>
-          </label>
-          <textarea value={music} onChange={e => setMusic(e.target.value)} placeholder='e.g. sparse electronic pulse, moderate tempo, restrained low synth bass — or "none"' rows={2}
-            style={{ width: '100%', boxSizing: 'border-box', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '10px 14px', color: 'var(--pe-ink)', fontSize: 14, resize: 'vertical', outline: 'none', lineHeight: 1.5, transition: 'border-color 0.15s' }}
-            onFocus={e => e.target.style.borderColor = 'var(--pe-accent)'} onBlur={e => e.target.style.borderColor = 'var(--pe-line)'} />
-        </div>
-      )}
-
-      {/* Frame Mode + image/reference input — every target except MiniMax H3;
-          H3 renders the same two blocks near the top instead, see below. */}
-      {target !== 'minimax_h3' && <>{frameModePicker}{imageInputBlock}</>}
-
-      {/* ComfyUI handoff: input-folder copy, plus the slot the per-result send targets */}
+      {/* ComfyUI handoff: server URL (also used by the per-result send) and input-folder copy */}
       {((showImage && currentImages().length > 0) || results.some(r => r.text)) && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>
           <input
             value={comfyCfg.url} onChange={e => setComfyCfg({ ...comfyCfg, url: e.target.value })}
             placeholder="http://127.0.0.1:8188" spellCheck={false}
             style={{ flex: '0 1 220px', boxSizing: 'border-box', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 7, padding: '6px 10px', color: 'var(--pe-ink)', fontSize: 13.5, outline: 'none' }}
-          />
-          <input
-            value={comfyCfg.slot} onChange={e => setComfyCfg({ ...comfyCfg, slot: e.target.value })}
-            placeholder="slot" spellCheck={false}
-            title="Named slot on the Prompt Enhancer Bridge nodes. Match this to the 'slot' widget on the node in your workflow."
-            style={{ flex: '0 1 110px', boxSizing: 'border-box', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 7, padding: '6px 10px', color: 'var(--pe-ink)', fontSize: 13.5, outline: 'none' }}
           />
           {showImage && currentImages().length > 0 && <button
             onClick={copyImagesToComfy} disabled={comfyCopyStatus.state === 'sending'}
@@ -2673,13 +2782,13 @@ export default function App() {
               <span style={{ display: 'inline-block', transition: 'transform 0.2s', transform: admin.systemOpen ? 'rotate(90deg)' : 'rotate(0deg)' }}>▶</span>
               System Prompt
             </span>
-            <span style={{ fontSize: 13.5, color: 'var(--pe-ink-3)' }}>editable · sent on every generation</span>
+            <span className="note-md">editable · sent on every generation</span>
           </button>
           {admin.systemOpen && (
-            <div style={{ marginTop: 12 }}>
+            <div className="mt-12">
               <textarea value={admin.system} onChange={e => admin.setSystem(e.target.value)} rows={12}
                 style={{ width: '100%', boxSizing: 'border-box', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '10px 12px', color: 'var(--pe-ink-2)', fontSize: 13.5, fontFamily: 'monospace', resize: 'vertical', outline: 'none', lineHeight: 1.5 }} />
-              <button onClick={() => admin.setSystem(systemPromptFor(t, frameMode, cfg.craftRules !== false, effectiveWriter))} style={{ marginTop: 6, fontSize: 13, color: 'var(--pe-ink-3)', background: 'none', border: '1px solid var(--pe-line)', borderRadius: 5, padding: '3px 10px', cursor: 'pointer' }}>Reset to default</button>
+              <button onClick={() => admin.setSystem(systemPromptFor(t, frameMode, cfg.craftRules !== false, effectiveWriter) + videoAddendum)} style={{ marginTop: 6, fontSize: 13, color: 'var(--pe-ink-3)', background: 'none', border: '1px solid var(--pe-line)', borderRadius: 5, padding: '3px 10px', cursor: 'pointer' }}>Reset to default</button>
             </div>
           )}
         </div>
@@ -2704,9 +2813,22 @@ export default function App() {
         </div>
       )}
 
+      {filmAllowed && (
+        <FilmPanel api={filmApi} comfyUrl={comfyCfg.url} takeCount={takeCount} onTakeCount={setTakeCount} onReroll={rerollTake}
+          onWrite={() => enhance()} writing={visionBusy || results.some(r => r.loading)}
+          onNext={nextFilmClip} onStart={startFilm} onOpen={openFilm} onSelect={selectFilmClip}
+          refsChanged={!!film?.format && film.format.refs !== refKeys()} />
+      )}
+
+      {/* Pinned to the bottom of the window while the form scrolls. */}
+      <div style={{ position: 'sticky', bottom: 0, zIndex: 5, background: 'var(--pe-bg)', paddingBottom: 12, borderTop: '1px solid var(--pe-line)' }}>
+      {/* Global error */}
+      {globalError && (
+        <div className="alert-danger-below">{globalError}</div>
+      )}
       {/* Generate button */}
-      <div style={{ display: 'flex', gap: 10, alignItems: 'stretch' }}>
-        <button onClick={enhance} disabled={genBtnDisabled} style={{ ...genBtnStyle, flex: 1 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'stretch' }}>
+        <button onClick={enhance} disabled={genBtnDisabled} style={{ ...genBtnStyle, flex: '1 1 230px', width: 'auto' }}>
           {buttonLabel}
         </button>
         {target === 'minimax_h3' && !manualUI && (
@@ -2722,22 +2844,29 @@ export default function App() {
           + Add to Queue
         </button>
       </div>
+      </div>
 
-      {/* Global error */}
-      {globalError && (
-        <div style={{ marginTop: 16, padding: '12px 14px', background: 'var(--pe-danger-bg)', border: '1px solid var(--pe-danger-line)', borderRadius: 8, fontSize: 13, color: 'var(--pe-danger)' }}>{globalError}</div>
+      </div>
       )}
+      {/* ================= END CENTER · COMPOSE ================= */}
 
+      {/* ================= RIGHT · OUTPUT ================= */}
+      <div ref={outputColRef} style={{ gridColumn: '3', display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0,
+        // Stays on screen beside a long form, so a result is seen where it lands.
+        ...(scriptwriterMode ? null : { position: 'sticky', top: 96, maxHeight: 'calc(100vh - 120px)', overflowY: 'auto' }) }}>
+
+      {!scriptwriterMode && (caption || results.length > 0 || adaptSourceOverride) && (
+        <div style={{ display: 'flex', flexDirection: 'column', flexShrink: 0, minWidth: 0 }}>
       {/* Vision caption — editable; stored on the history entry */}
       {caption && (
-        <details style={{ marginTop: 16, background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '10px 14px' }}>
+        <details style={{ background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '10px 14px' }}>
           <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             👁 vision description{effectiveVision ? ` · ${effectiveVision}` : ''}
             {visionStats?.condensed && (
-              <span style={{ color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0 }}> · condensed for the writer</span>
+              <span className="label-aside"> · condensed for the writer</span>
             )}
             {visionStats && (visionStats.fromCache + visionStats.fresh + (visionStats.reused || 0) > 0) && (
-              <span style={{ color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0 }}> · {visionStats.reused ? (visionStats.fromCache + visionStats.fresh ? `${visionStats.reused} reused, ${visionStats.fromCache} cached, ${visionStats.fresh} described` : `reused from history`) : `${visionStats.fromCache} cached, ${visionStats.fresh} described`}</span>
+              <span className="label-aside"> · {visionStats.reused ? (visionStats.fromCache + visionStats.fresh ? `${visionStats.reused} reused, ${visionStats.fromCache} cached, ${visionStats.fresh} described` : `reused from history`) : `${visionStats.fromCache} cached, ${visionStats.fresh} described`}</span>
             )}
             {caption !== savedCaption && (
               <span style={{ color: 'var(--pe-accent-ink)', textTransform: 'none', letterSpacing: 0 }}> · edited</span>
@@ -2766,42 +2895,42 @@ export default function App() {
 
       {/* Results */}
       {results.length > 0 && (
-        <div style={{ marginTop: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 20 }}>
           {canRender && results.some(r => r.text) && (
            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, fontSize: 13, color: 'var(--pe-ink-3)' }}>
               <span style={{ textTransform: 'uppercase', letterSpacing: '0.5px' }}>🎨 Render</span>
               {grokRenderOn && geminiRenderOn && (
-                <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                <label className="row-check">
                   via
-                  <select value={render.provider} onChange={e => render.setProvider(e.target.value)} style={{ ...selStyle, width: 'auto', padding: '3px 6px', fontSize: 13 }}>
+                  <select value={render.provider} onChange={e => render.setProvider(e.target.value)} className="select-inline">
                     <option value="grok">Grok</option>
                     <option value="gemini">Gemini</option>
                   </select>
                 </label>
               )}
-              <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <label className="row-check">
                 aspect
-                <select value={render.imageAspect} onChange={e => render.setImageAspect(e.target.value)} style={{ ...selStyle, width: 'auto', padding: '3px 6px', fontSize: 13 }}>
+                <select value={render.imageAspect} onChange={e => render.setImageAspect(e.target.value)} className="select-inline">
                   {GROK_IMAGE_RESOLUTIONS.map(r => <option key={r.id} value={r.ar}>{r.label}</option>)}
                 </select>
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <label className="row-check">
                 count
-                <select value={render.imageCount} onChange={e => render.setImageCount(parseInt(e.target.value, 10) || 1)} style={{ ...selStyle, width: 'auto', padding: '3px 6px', fontSize: 13 }}>
+                <select value={render.imageCount} onChange={e => render.setImageCount(parseInt(e.target.value, 10) || 1)} className="select-inline">
                   {[1, 2, 3, 4].map(n => <option key={n} value={n}>{n}</option>)}
                 </select>
               </label>
               {imgProvider === 'grok' && (
-                <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                <label className="row-check">
                   resolution
-                  <select value={render.imageResolution} onChange={e => render.setImageResolution(e.target.value)} style={{ ...selStyle, width: 'auto', padding: '3px 6px', fontSize: 13 }}>
+                  <select value={render.imageResolution} onChange={e => render.setImageResolution(e.target.value)} className="select-inline">
                     <option value="1k">1K</option>
                     <option value="2k">2K</option>
                   </select>
                 </label>
               )}
-              <span style={{ color: 'var(--pe-ink-3)' }}>
+              <span className="text-muted">
                 model: {imgProvider === 'gemini'
                   ? (cfg.geminiImageModel || 'gemini-2.5-flash-image')
                   : (cfg.imageModel || 'grok-imagine-image-2.0')} · set in ⚙ Backend
@@ -2813,33 +2942,33 @@ export default function App() {
             {isGrok(cfg.base) && (
             <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, fontSize: 13, color: 'var(--pe-ink-3)' }}>
               <span style={{ textTransform: 'uppercase', letterSpacing: '0.5px' }}>🎬 Grok video</span>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <label className="row-check">
                 duration
-                <select value={render.videoDuration} onChange={e => render.setVideoDuration(parseInt(e.target.value, 10) || 8)} style={{ ...selStyle, width: 'auto', padding: '3px 6px', fontSize: 13 }}>
+                <select value={render.videoDuration} onChange={e => render.setVideoDuration(parseInt(e.target.value, 10) || 8)} className="select-inline">
                   {Array.from({ length: 15 }, (_, n) => n + 1).map(n => <option key={n} value={n}>{n}s</option>)}
                 </select>
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <label className="row-check">
                 resolution
-                <select value={render.videoResolution} onChange={e => render.setVideoResolution(e.target.value)} style={{ ...selStyle, width: 'auto', padding: '3px 6px', fontSize: 13 }}>
+                <select value={render.videoResolution} onChange={e => render.setVideoResolution(e.target.value)} className="select-inline">
                   <option value="480p">480p</option>
                   <option value="720p">720p</option>
                   <option value="1080p">1080p</option>
                 </select>
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <label className="row-check">
                 aspect
-                <select value={render.videoAspect} onChange={e => render.setVideoAspect(e.target.value)} style={{ ...selStyle, width: 'auto', padding: '3px 6px', fontSize: 13 }}>
+                <select value={render.videoAspect} onChange={e => render.setVideoAspect(e.target.value)} className="select-inline">
                   {GROK_IMAGE_RESOLUTIONS.filter(r => r.id !== 'cine219').map(r => <option key={r.id} value={r.ar}>{r.label}</option>)}
                 </select>
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <label className="row-check">
                 <input type="checkbox" checked={render.videoAudio} onChange={e => render.setVideoAudio(e.target.checked)} /> audio
               </label>
-              <span style={{ color: 'var(--pe-ink-3)' }}>model: {cfg.videoModel || 'grok-imagine-video-1.5'} · set in ⚙ Backend</span>
+              <span className="text-muted">model: {cfg.videoModel || 'grok-imagine-video-1.5'} · set in ⚙ Backend</span>
               {currentImages().length > 0 && <span style={{ color: 'var(--pe-ok)' }}>· image-to-video: first frame used</span>}
               {render.videoResolution === '1080p' && currentImages().length > 0 && (
-                <span style={{ color: 'var(--pe-warn)' }}>· 1080p may be rejected for image-to-video — retries automatically</span>
+                <span className="text-warn">· 1080p may be rejected for image-to-video — retries automatically</span>
               )}
             </div>
             )}
@@ -2860,19 +2989,22 @@ export default function App() {
               </button>
             </div>
           )}
+          {comfySendStatus.state === 'error' && (
+            <div style={{ fontSize: 13, color: 'var(--pe-danger)', textAlign: 'right' }}>→ ComfyUI: {comfySendStatus.error}</div>
+          )}
           {results.map((r, i) => (
             <div key={i}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
                 <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{r.label}</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  {r.usage && <span style={{ fontSize: 13, color: 'var(--pe-ink-3)' }}>in {r.usage.input_tokens} · out {r.usage.output_tokens} tokens</span>}
+                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                  {r.usage && <span className="note">in {r.usage.input_tokens} · out {r.usage.output_tokens} tokens</span>}
                   {r.text && <button onClick={() => copy(i)} style={{ padding: '5px 12px', borderRadius: 6, border: '1px solid var(--pe-line)', background: copied === i ? 'var(--pe-ok-bg)' : 'var(--pe-surface)', color: copied === i ? 'var(--pe-ok)' : 'var(--pe-ink-3)', fontSize: 13, cursor: 'pointer' }}>{copied === i ? '✓ Copied' : 'Copy'}</button>}
-                  {r.text && (() => {
+                  {r.text && (t.type === 'image' || t.type === 'video') && (() => {
                     const sent = comfySendStatus.idx === i ? comfySendStatus.state : 'idle'
                     return (
                       <button
-                        onClick={() => sendShotToComfy(i)} disabled={comfySendStatus.state === 'sending'}
-                        title={sent === 'error' ? comfySendStatus.error : `Uploads the current image(s), then pushes this prompt to ComfyUI slot "${comfyCfg.slot || 'default'}" for the Prompt Enhancer Bridge nodes to read.`}
+                        onClick={() => sendResultToComfy(i)} disabled={comfySendStatus.state === 'sending'}
+                        title={sent === 'error' ? comfySendStatus.error : 'Sends this prompt and its references to your open ComfyUI tab, which fills the loaded workflow and queues it.'}
                         style={{
                           padding: '5px 12px', borderRadius: 6, border: '1px solid var(--pe-line)',
                           background: sent === 'done' ? 'var(--pe-ok-bg)' : sent === 'error' ? 'var(--pe-danger-bg)' : 'var(--pe-surface)',
@@ -2880,7 +3012,7 @@ export default function App() {
                           fontSize: 13, cursor: comfySendStatus.state === 'sending' ? 'wait' : 'pointer',
                         }}
                       >
-                        {sent === 'sending' ? 'Sending…' : sent === 'done' ? '✓ Sent' : sent === 'error' ? '✕ Failed' : '→ ComfyUI'}
+                        {sent === 'sending' ? 'Sending…' : sent === 'done' ? '✓ Sent to ComfyUI' : sent === 'error' ? '✕ Failed' : '→ ComfyUI'}
                       </button>
                     )
                   })()}
@@ -2928,22 +3060,22 @@ export default function App() {
                 </div>
               </div>
               {r.loading && <div style={{ padding: '18px 20px', background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 10, fontSize: 13, color: 'var(--pe-ink-3)' }}>Generating…</div>}
-              {r.error && <div style={{ padding: '12px 14px', background: 'var(--pe-danger-bg)', border: '1px solid var(--pe-danger-line)', borderRadius: 8, fontSize: 13, color: 'var(--pe-danger)' }}>Error: {r.error}</div>}
+              {r.error && <div className="alert-danger">Error: {r.error}</div>}
               {r.text && (() => { const ResultTA = resultTA(target); return (
                 <ResultTA value={r.text} onChange={e => editResult(i, e.target.value)}
                   rows={Math.max(4, Math.ceil(r.text.length / 70))} spellCheck={false}
                   style={{ width: '100%', boxSizing: 'border-box', background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 10, padding: '18px 20px', fontSize: 13.5, lineHeight: 1.8, color: 'var(--pe-ink)', whiteSpace: 'pre-wrap', fontFamily: 'var(--pe-mono)', resize: 'vertical', outline: 'none', transition: 'border-color 0.15s' }}
-                  onFocus={e => e.target.style.borderColor = 'var(--pe-accent)'} onBlur={e => e.target.style.borderColor = 'var(--pe-line)'} />
+ />
               )})()}
               {target === 'minimax_h3' && r.text && !r.loading && !r.error && (
-                <H3SyntaxBadge text={r.text} mode={r.h3Mode} refImages={[...imgs.refImages, ...refModVirtual.filter(l => l.tag === 'Subject').map(l => ({ role: l.role }))]}
+                <H3SyntaxBadge text={r.text} mode={r.h3Mode} refVideo={!!activeVideo} refImages={[...imgs.refImages, ...refModVirtual.filter(l => l.tag === 'Subject').map(l => ({ role: l.role }))]}
                   anchors={(imgs.refImages || []).map((im, i) => ({ pictureN: i + 1, atSeconds: im.atSeconds })).filter(a => a.atSeconds != null)} />
               )}
               {r.text && !r.loading && !r.error && (
                 <RefineBar key={`refine-${i}-${r.label}`} busy={!!r.refining} canUndo={!!r.refineStack?.length} error={r.refineError}
                   onRefine={(text) => refineResult(i, text)} onUndo={() => undoRefine(i)} />
               )}
-              {r.imgError && <div style={{ marginTop: 10, padding: '12px 14px', background: 'var(--pe-danger-bg)', border: '1px solid var(--pe-danger-line)', borderRadius: 8, fontSize: 13, color: 'var(--pe-danger)' }}>Render failed: {r.imgError}</div>}
+              {r.imgError && <div className="alert-danger-below">Render failed: {r.imgError}</div>}
               {r.images?.length > 0 && (
                 <div style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', gap: 12 }}>
                   {r.images.map((img, k) => img.b64 && (
@@ -2952,23 +3084,23 @@ export default function App() {
                         style={{ width: '100%', borderRadius: 10, border: '1px solid var(--pe-line)', display: 'block' }} />
                       <a href={`data:${img.mediaType || 'image/jpeg'};base64,${img.b64}`}
                         download={`render-${i + 1}-${k + 1}.${imgExt(img.mediaType)}`}
-                        style={{ fontSize: 13, color: 'var(--pe-accent-ink)', textDecoration: 'none' }}>⬇ Save image</a>
+                        className="link-small">⬇ Save image</a>
                       {isGrok(cfg.base) && (() => {
                         const st = render.upStatus[`${i}-${k}`]
                         return (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <div className="row-center">
                             <button onClick={() => upscaleImage(i, k)} disabled={st === 'loading'}
                               title="Re-runs this image through Grok img2img at 2K. Being image-to-image, fine details shift slightly."
                               style={{ fontSize: 13, color: st && st.error ? 'var(--pe-danger)' : img.upscaled ? 'var(--pe-ok)' : 'var(--pe-accent-ink)', background: 'none', border: '1px solid var(--pe-accent-line)', borderRadius: 6, padding: '3px 10px', cursor: st === 'loading' ? 'wait' : 'pointer' }}>
                               {st === 'loading' ? 'Upscaling…' : st && st.error ? '✕ Retry 2K' : img.upscaled ? '✓ 2K' : '⬆ Upscale to 2K'}
                             </button>
-                            <span style={{ fontSize: 13.5, color: 'var(--pe-ink-3)' }}>img2img — slightly alters the image</span>
+                            <span className="note-md">img2img — slightly alters the image</span>
                             {st && st.error && <span style={{ fontSize: 13.5, color: 'var(--pe-danger)' }}>{st.error}</span>}
                           </div>
                         )
                       })()}
                       {img.revisedPrompt && img.revisedPrompt.trim() && img.revisedPrompt.trim() !== r.text.trim() && (
-                        <details style={{ fontSize: 13, color: 'var(--pe-ink-3)' }}>
+                        <details className="note">
                           <summary style={{ cursor: 'pointer' }}>Grok's revised prompt</summary>
                           <div style={{ marginTop: 4, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{img.revisedPrompt}</div>
                         </details>
@@ -2977,7 +3109,7 @@ export default function App() {
                   ))}
                 </div>
               )}
-              {r.vidError && <div style={{ marginTop: 10, padding: '12px 14px', background: 'var(--pe-danger-bg)', border: '1px solid var(--pe-danger-line)', borderRadius: 8, fontSize: 13, color: 'var(--pe-danger)' }}>Video render failed: {r.vidError}</div>}
+              {r.vidError && <div className="alert-danger-below">Video render failed: {r.vidError}</div>}
               {r.vidLoading && !r.vidError && (
                 <div style={{ marginTop: 10, padding: '12px 14px', background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 8, fontSize: 13.5, color: 'var(--pe-ink-3)' }}>
                   Rendering video… {r.vidStatus || 'pending'} {Math.round(r.vidProgress || 0)}% · takes a few minutes; keep this tab open.
@@ -2989,12 +3121,12 @@ export default function App() {
                     style={{ width: '100%', borderRadius: 10, border: '1px solid var(--pe-line)', display: 'block' }} />
                   {r.video.b64
                     ? <a href={`data:${r.video.mediaType || 'video/mp4'};base64,${r.video.b64}`} download={`grok-video-${i + 1}.mp4`}
-                        style={{ fontSize: 13, color: 'var(--pe-accent-ink)', textDecoration: 'none' }}>⬇ Save video</a>
+                        className="link-small">⬇ Save video</a>
                     : <>
-                        <a href={r.video.url} target="_blank" rel="noreferrer" style={{ fontSize: 13, color: 'var(--pe-accent-ink)', textDecoration: 'none' }}>Open video ↗</a>
-                        <span style={{ fontSize: 13.5, color: 'var(--pe-ink-3)' }}>The xAI link expires after a while — open and download it soon.</span>
+                        <a href={r.video.url} target="_blank" rel="noreferrer" className="link-small">Open video ↗</a>
+                        <span className="note-md">The xAI link expires after a while — open and download it soon.</span>
                       </>}
-                  {r.video.duration ? <span style={{ fontSize: 13.5, color: 'var(--pe-ink-3)' }}>{r.video.duration}s</span> : null}
+                  {r.video.duration ? <span className="note-md">{r.video.duration}s</span> : null}
                 </div>
               )}
             </div>
@@ -3020,19 +3152,14 @@ export default function App() {
           onClose={() => setAdaptSourceOverride(null)}
         />
       )}
-
-      </div>
+        </div>
       )}
-      {/* ================= END CENTER · COMPOSE ================= */}
-
-      {/* ================= RIGHT · OUTPUT ================= */}
-      <div style={{ gridColumn: '3', display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
 
 
       {/* History — the list, its filters and its cards live in HistoryPanel,
           which is memoized: the hidden file input stays here because App owns
           the import flow. */}
-      <input ref={importInputRef} type="file" accept=".json" style={{ display: 'none' }}
+      <input ref={importInputRef} type="file" accept=".json" className="hidden"
         onChange={e => { if (e.target.files[0]) importHistory(e.target.files[0]); e.target.value = '' }} />
       <HistoryPanel
         history={history}

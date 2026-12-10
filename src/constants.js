@@ -567,78 +567,6 @@ export const CREATIVITY_OPTIONS = [
   { id: 'loose',    label: 'Loose',    hint: 'Use the image only as rough guidance — invent freely and take creative risks' },
 ]
 
-export const CAMERA_GROUPS = [
-  { group: 'Static', moves: [
-    { id: 'locked',   label: 'Locked-off',     desc: 'Camera holds perfectly still',        prompt: 'the camera holds in a locked-off frame' },
-    { id: 'handheld', label: 'Handheld drift', desc: 'Faint organic breathing movement',    prompt: 'the camera drifts subtly with a slight handheld feel' },
-  ]},
-  { group: 'Toward / Away', moves: [
-    { id: 'dolly_in',  label: 'Dolly-in',  desc: 'Camera pushes forward toward subject', prompt: 'a slow dolly-in toward the subject' },
-    { id: 'dolly_out', label: 'Dolly-out', desc: 'Camera retreats, reveals context',     prompt: 'a slow pull-back dollying away from the subject' },
-    { id: 'zoom_in',   label: 'Zoom-in',   desc: 'Focal length tightens (no movement)',  prompt: 'a slow zoom-in tightening on the subject' },
-    { id: 'zoom_out',  label: 'Zoom-out',  desc: 'Focal length widens',                  prompt: 'a slow zoom-out widening the frame' },
-  ]},
-  { group: 'Sideways / Around', moves: [
-    { id: 'track_l', label: 'Track left',  desc: 'Camera moves laterally left',       prompt: 'a slow lateral track to the left' },
-    { id: 'track_r', label: 'Track right', desc: 'Camera moves laterally right',      prompt: 'a slow lateral track to the right' },
-    { id: 'pan_l',   label: 'Pan left',    desc: 'Camera rotates left on fixed axis', prompt: 'a slow pan to the left' },
-    { id: 'pan_r',   label: 'Pan right',   desc: 'Camera rotates right on fixed axis', prompt: 'a slow pan to the right' },
-    { id: 'orbit',   label: 'Orbit / arc', desc: 'Camera arcs around subject',        prompt: 'a slow orbit arcing gently around the subject' },
-  ]},
-  { group: 'Vertical', moves: [
-    { id: 'tilt_up',    label: 'Tilt up',    desc: 'Camera angle rotates upward',     prompt: 'a slow tilt up' },
-    { id: 'tilt_down',  label: 'Tilt down',  desc: 'Camera angle rotates downward',   prompt: 'a slow tilt down' },
-    { id: 'crane_up',   label: 'Crane up',   desc: 'Camera body rises through space', prompt: 'a smooth crane up' },
-    { id: 'crane_down', label: 'Crane down', desc: 'Camera body descends',            prompt: 'a smooth crane down' },
-  ]},
-  { group: 'Aerial / Ground', moves: [
-    { id: 'drone',    label: 'Drone descent', desc: 'Camera flies down through space',   prompt: 'a slow drone descent into the scene' },
-    { id: 'overhead', label: 'Overhead',      desc: 'High shot looking straight down',   prompt: 'an overhead aerial shot looking straight down' },
-    { id: 'ground',   label: 'Ground-level',  desc: 'Camera glides inches above ground', prompt: 'a ground-skimming tracking shot at floor level' },
-  ]},
-  { group: 'Subject-relative', moves: [
-    { id: 'ots',    label: 'Over-the-shoulder', desc: 'Camera behind one character framing another', prompt: 'an over-the-shoulder framing' },
-    { id: 'pov',    label: 'POV',                desc: 'Camera is the character\'s eyes',            prompt: 'a first-person point-of-view perspective' },
-    { id: 'follow', label: 'Following shot',     desc: 'Camera trails behind subject',               prompt: 'a steady following shot trailing behind the subject' },
-    { id: 'linger', label: 'Lingering hold',     desc: 'Camera holds longer than expected',          prompt: 'the camera lingers on the subject in a slow hold' },
-  ]},
-  { group: 'Focus', moves: [
-    { id: 'rack',    label: 'Rack focus',  desc: 'Focus shifts between subjects',     prompt: 'a slow rack focus shifting from foreground to background' },
-    { id: 'shallow', label: 'Shallow DOF', desc: 'Subject sharp, background blurred', prompt: 'shallow depth of field with the background softly blurred' },
-  ]},
-  { group: 'Angle / Height', moves: [
-    { id: 'eye_level',   label: 'Eye Level',         desc: 'Camera at subject\'s eye height — neutral, natural perspective',              prompt: 'camera at eye level for a neutral, natural perspective' },
-    { id: 'low_angle',   label: 'Low Angle',          desc: 'Camera below eye level looking up — subject appears dominant and imposing',  prompt: 'a low-angle shot with the camera below eye level looking up at the subject, making them appear dominant and imposing' },
-    { id: 'high_angle',  label: 'High Angle',         desc: 'Camera above eye level looking down — subject appears smaller, vulnerable', prompt: 'a high-angle shot with the camera above eye level looking down at the subject, making them appear smaller and vulnerable' },
-    { id: 'extreme_low', label: 'Extreme Low Angle',  desc: 'Camera near ground, looking sharply upward — dramatic towering scale',      prompt: 'an extreme low-angle shot with the camera near ground level looking sharply upward, creating dramatic scale distortion' },
-    { id: 'worm_eye',    label: "Worm's-eye View",    desc: "Below-subject at ground level — exaggerated height and dominance",          prompt: "a worm's-eye view with the camera below and close to the ground looking up, exaggerating the subject's height and dominance" },
-    { id: 'dutch_tilt',  label: 'Dutch Tilt',         desc: 'Camera rolled on its axis — diagonal horizon, tension, disorientation',     prompt: 'the camera rolled on its axis in a Dutch tilt, creating a slanted horizon that conveys tension and psychological unease' },
-    { id: 'oblique',     label: 'Oblique Angle',      desc: 'Camera diagonal to subject — depth, dimension, dynamic perspective',        prompt: 'an oblique angle with the camera positioned diagonally to the subject, creating depth and dynamic three-dimensional perspective' },
-  ]},
-  { group: 'Framing / Shot Size', moves: [
-    { id: 'extreme_wide_frame', label: 'Extreme Wide',    desc: 'Subject tiny within vast environment — emphasizing scale and context',     prompt: 'an extreme wide shot with the subject appearing small within a vast environment, emphasizing scale and context' },
-    { id: 'wide_frame',         label: 'Wide Shot',        desc: 'Full subject shown in environment — establishing location and context',    prompt: 'a wide shot showing the full subject within their environment, establishing location and spatial context' },
-    { id: 'cowboy_frame',       label: 'Cowboy Shot',      desc: 'Subject from mid-thigh up — shows stance and body language',              prompt: 'a cowboy shot framing the subject from mid-thigh upward, showing full stance and body language' },
-    { id: 'medium_frame',       label: 'Medium Shot',      desc: 'Subject from waist up — balances expression and body language',           prompt: 'a medium shot framing the subject from the waist up, balancing facial expression with body language' },
-    { id: 'medium_cu_frame',    label: 'Medium Close-up',  desc: 'Subject from chest up — intimate yet contextual',                         prompt: 'a medium close-up framing the subject from the chest upward, emphasizing the face while retaining physical context' },
-    { id: 'cu_frame',           label: 'Close-up',         desc: 'Camera close to subject — detailed expression or feature',                prompt: 'a close-up shot with the camera near the subject, capturing detailed expression or a key feature' },
-    { id: 'extreme_cu_frame',   label: 'Extreme Close-up', desc: 'Tight on a single detail — eyes, mouth, or hands',                       prompt: 'an extreme close-up tightly framing a specific detail such as the eyes, mouth, or hands with intense dramatic focus' },
-  ]},
-  { group: 'Lens / Optics', moves: [
-    { id: 'wide_lens',       label: 'Wide-angle', desc: 'Expanded field of view — exaggerates space and depth',                          prompt: 'shot through a wide-angle lens with an expanded field of view that exaggerates spatial depth and environment' },
-    { id: 'telephoto_lens',  label: 'Telephoto',  desc: 'Compressed depth, narrow field — isolated subject, blurred background',        prompt: 'shot through a telephoto lens with compressed perspective and narrow field of view, isolating the subject against a softly blurred background' },
-    { id: 'fisheye_lens',    label: 'Fisheye',    desc: 'Spherical barrel distortion — surreal, immersive, circular bulge',             prompt: 'shot through a fisheye lens with spherical barrel distortion, creating a bulging, surreal, and immersive perspective' },
-    { id: 'anamorphic_lens', label: 'Anamorphic', desc: 'Wide aspect, horizontal flares, oval bokeh — cinematic premium aesthetic',     prompt: 'anamorphic lens look with characteristic wide aspect ratio, horizontal lens flares, and oval bokeh for a cinematic premium aesthetic' },
-    { id: 'tilt_shift_lens', label: 'Tilt-shift', desc: 'Selective focus plane — miniature effect, dreamy toy-like rendering',          prompt: 'tilt-shift lens effect with a selective focus plane creating a miniature, dreamy, toy-like rendering' },
-  ]},
-  { group: 'Stylized / Special', moves: [
-    { id: 'surveillance_cam', label: 'Surveillance Cam', desc: 'High-corner wide angle — voyeuristic security-camera aesthetic',        prompt: 'surveillance camera aesthetic: high-corner mounted angle with wide-angle distortion and a voyeuristic security monitoring perspective' },
-    { id: 'bodycam_shot',     label: 'Bodycam',          desc: 'Chest-height POV with bounce — documentary, action aesthetic',          prompt: 'bodycam aesthetic: chest-height point-of-view with subtle bounce, forward-facing with partial body visible, documentary action feel' },
-    { id: 'dashcam_shot',     label: 'Dashcam',          desc: "Forward-facing driver POV from dashboard — road ahead, wide angle",     prompt: "dashcam perspective: forward-facing driver's point-of-view from the vehicle dashboard with characteristic wide angle" },
-    { id: 'helmet_cam_shot',  label: 'Helmet Cam',       desc: 'Head-mounted first-person — action, extreme-sports aesthetic',          prompt: 'helmet cam perspective: head-mounted first-person viewpoint with action-sport immersive energy' },
-  ]},
-]
-
 export const LTX_RESOLUTIONS = [
   { id: '1080p',    label: '1920×1080', w: 1920, h: 1080, ratio: 16 / 9,      note: 'Full HD · 16:9 · high VRAM' },
   { id: '720p',     label: '1280×720',  w: 1280, h: 720,  ratio: 16 / 9,      note: 'HD · 16:9 · lower VRAM' },
@@ -1511,7 +1439,8 @@ GENERAL RULES
    already fixed; instead place the camera in the direction the character is already looking, and state explicitly
    that they do NOT look into the lens.${R4_FACING}
 5. Cuts only when they introduce new information (subject, space, state, viewpoint, time) — prefer camera movement
-   over a cut otherwise. Shot 1 has no timestamp. Each later shot begins "At MM:SS.mmm, " followed by a cut phrase
+   over a cut otherwise. Shot 1 has no timestamp. Each later shot begins "At S.SSs, " (seconds, two
+   decimals, e.g. "At 4.00s, ") followed by a cut phrase
    — vary it naturally rather than repeating the same wording every time (e.g. "the camera cuts to", "the shot
    cuts to", "the shot transitions to", "the shot changes to", "the shot switches to") — with strictly increasing
    timestamps that fall before the video ends. Use a cross-dissolve, fade, or wipe only when the user explicitly
@@ -1713,6 +1642,9 @@ a restated narrative sentence. When the role is wardrobe/clothing, scope <Subjec
 fabric, color, pattern, fit — and state explicitly that the wearer's face, body, and identity in that reference
 photo are NOT carried over; only the clothing transfers onto the video's actual subject (a separate
 subject-identity reference, or the scene text if none is given).
+Exception — "Location" and "Style" references: a place or a look, not a subject. Each gets a standalone <Picture N>
+line and NO <Subject N> (so they never shift <Subject> numbering), e.g. "<Picture 1> is the location reference for
+the sauna interior, guiding …".
 Exception — "Pose / Composition": a storyboard / composition anchor, not reusable visible content. It gets a
 standalone <Picture N> line and NO <Subject N> at all: "<Picture 3> is a storyboard reference for [Shot 1] and
 [Shot 2], defining their viewpoint, subject placement, and shot order." Name the shots it actually governs.
@@ -1812,6 +1744,36 @@ language.`;
 // rule 5's hard-cut-by-default: an anchor must NOT create a new [Shot N] by
 // itself, or every one of rule 5's contiguous-range and cut-timestamp
 // guarantees would need re-deriving per anchor.
+// Chained films (H3 Motion Context, src/chainTiming.js). Appended to
+// SYSTEM_PROMPT_DIRECTOR_H3 only when the film is chained.
+export const H3_CHAIN_DIRECTOR_ADDENDUM = `
+
+CHAINED FILM. These clips are rendered one after another and each one continues from the frames of the one before, so a
+scene plays as one unbroken take. These rules OVERRIDE the STITCHING rule, the tail-settle rule and every other
+duration limit above:
+- duration is an integer 4–12: the seconds the audience sees.
+- Add "end_state" to every clip: one sentence with the physical state at its last moment — positions, posture, where
+  the eyes and hands are, what the camera is doing.
+- Clips that share a "scene_id" and "location_id" are ONE continuous take. The next clip begins exactly in the previous
+  clip's end_state: same place, wardrobe, light and positions, no time jump. A change of framing comes from a camera move
+  or an internal cut after the clip has started.
+- Do not end a clip on a held or frozen pose and do not write "trim held frames at the join": motion carries on into
+  the next clip.
+- A change of location or time needs a new scene_id or location_id; that clip then opens on a clean cut.
+- Do not give two consecutive clips of one scene separate re-introductions of the character or the place.`
+
+// Appended to the clip writer's system prompt for every clip of a chained film.
+export const H3_CHAIN_ADDENDUM = `
+
+CHAINED CLIP. The user message's "Chained clip" block gives the part of the generated timeline that is kept. It
+OVERRIDES the rules about a settling tail:
+- Every beat, [Shot N] change and spoken word falls inside the kept window. Nothing new starts after it.
+- After the window, the movement already in progress simply continues; do not end on a freeze or a settled pose.
+- When the clip CONTINUES the previous one: [Shot 1] opens in exactly the stated join state, framing and camera move,
+  with only small natural movement (a breath, a glance, the move carrying on) until the window starts. No cut, no
+  re-introduction of the scene and no dialogue before then. Change the shot later, if at all.
+- Never mention clips, chaining, joins or these timing rules in the output.`
+
 export const H3_MULTIFRAME_ADDENDUM = `
 
 TIMELINE ANCHORS (Add Guide). The user message's "Timeline anchors" block lists one or more <Picture N> — already
@@ -1866,7 +1828,7 @@ export const TARGETS = {
     id: 'ltx', label: 'LTX-2.3 · Video', type: 'video', system: SYSTEM_PROMPT_LTX, buildSystem: buildLtxSystemPrompt,
     subtitle: 'Describe your scene → get a cinematic LTX-2.3 prompt',
     resolutions: LTX_RESOLUTIONS,
-    show: { duration: true, camera: true, dialogue: true, frameMode: true, twoStage: true, spokenLang: true },
+    show: { duration: true, dialogue: true, frameMode: true, twoStage: true, spokenLang: true },
     caps: { loras: true, clipTarget: true },
     clipNoun: 'shot', clipShort: 'LTX',
     // A Scriptwriter clip prompt for LTX deliberately uses the GUIDE variant, not
@@ -1881,7 +1843,7 @@ export const TARGETS = {
     id: 'ltx_guide', label: 'LTX-2.3 · Guide', type: 'video', system: SYSTEM_PROMPT_LTX_GUIDE, buildSystem: buildLtxGuideSystemPrompt,
     subtitle: 'LTX-2.3 prompt — guide-aligned (longer, sequential-friendly)',
     resolutions: LTX_RESOLUTIONS,
-    show: { duration: true, camera: true, dialogue: true, frameMode: true, twoStage: true, spokenLang: true },
+    show: { duration: true, dialogue: true, frameMode: true, twoStage: true, spokenLang: true },
     caps: { loras: true },
   },
   kling: {
@@ -1892,7 +1854,7 @@ export const TARGETS = {
     durations: KLING_DURATION_OPTIONS,
     durationHint: 'Kling clips are 5s or 10s. 5s holds a single action tightest; 10s allows one follow-through action but shows more drift on faces.',
     presetNote: 'Kling renders at 1080p — presets match its 16:9 / 9:16 / 1:1 output ratios.',
-    show: { duration: true, camera: true, dialogue: false, frameMode: false, twoStage: false },
+    show: { duration: true, dialogue: false, frameMode: false, twoStage: false },
     caps: { loras: true },
   },
   flux: {
@@ -1900,7 +1862,7 @@ export const TARGETS = {
     visionPrompt: VISION_PROMPT_FLUX,
     subtitle: 'Describe your image → get a detailed FLUX.dev prompt',
     resolutions: FLUX_RESOLUTIONS,
-    show: { duration: false, camera: false, dialogue: false, frameMode: false, twoStage: false },
+    show: { duration: false, dialogue: false, frameMode: false, twoStage: false },
     caps: { imageRefs: MAX_IMAGE_REFS, loras: true, frameTarget: true, refBlockInFrames: true },
     short: 'Flux.dev',
   },
@@ -1909,7 +1871,7 @@ export const TARGETS = {
     visionPrompt: VISION_PROMPT_FLUX2_KLEIN,
     subtitle: 'Describe your image → get a detailed FLUX.2 [klein] prompt',
     resolutions: FLUX_RESOLUTIONS,
-    show: { duration: false, camera: false, dialogue: false, frameMode: false, twoStage: false },
+    show: { duration: false, dialogue: false, frameMode: false, twoStage: false },
     caps: { imageRefs: MAX_IMAGE_REFS, loras: true, frameTarget: true, refBlockInFrames: true },
     short: 'Klein',
   },
@@ -1918,7 +1880,7 @@ export const TARGETS = {
     visionPrompt: VISION_PROMPT_KREA2_TURBO,
     subtitle: 'Describe your image → get a natural-language Krea 2 Turbo prompt',
     resolutions: FLUX_RESOLUTIONS,
-    show: { duration: false, camera: false, dialogue: false, frameMode: false, twoStage: false },
+    show: { duration: false, dialogue: false, frameMode: false, twoStage: false },
     caps: { imageRefs: MAX_IMAGE_REFS, loras: true },
   },
   // Key is `zimage`, not `z_image_turbo`: it is the default model for the
@@ -1929,7 +1891,7 @@ export const TARGETS = {
     visionPrompt: VISION_PROMPT_KREA2_TURBO,
     subtitle: 'Describe your image \u2192 get a natural-language Z-Image Turbo prompt (prose only, no negatives)',
     resolutions: FLUX_RESOLUTIONS,
-    show: { duration: false, camera: false, dialogue: false, frameMode: false, twoStage: false },
+    show: { duration: false, dialogue: false, frameMode: false, twoStage: false },
     caps: { imageRefs: MAX_IMAGE_REFS, loras: true, frameTarget: true, refBlockInFrames: true },
     short: 'Z-Image Turbo',
   },
@@ -1939,7 +1901,7 @@ export const TARGETS = {
     subtitle: 'Describe your image → get a Grok-ready prompt, then render it with Grok (🎨 on the result)',
     resolutions: GROK_IMAGE_RESOLUTIONS,
     presetNote: 'Grok picks the final pixel dimensions; the selected aspect ratio is passed to the 🎨 Render call.',
-    show: { duration: false, camera: false, dialogue: false, frameMode: false, twoStage: false },
+    show: { duration: false, dialogue: false, frameMode: false, twoStage: false },
     caps: { imageRefs: MAX_IMAGE_REFS, loras: true },
   },
   sdxl: {
@@ -1947,7 +1909,7 @@ export const TARGETS = {
     visionPrompt: VISION_PROMPT_SDXL,
     subtitle: 'Describe your image → get Danbooru-tagged SDXL prompts (positive + negative)',
     resolutions: SDXL_RESOLUTIONS,
-    show: { duration: false, camera: false, dialogue: false, frameMode: false, twoStage: false },
+    show: { duration: false, dialogue: false, frameMode: false, twoStage: false },
     caps: { imageRefs: MAX_IMAGE_REFS, loras: true, posNeg: true, frameTarget: true, refBlockInFrames: false },
     short: 'SDXL',
     // A missing trigger goes in as a leading tag of POSITIVE — never NEGATIVE,
@@ -1959,13 +1921,13 @@ export const TARGETS = {
     visionPrompt: VISION_PROMPT_3D,
     subtitle: 'Describe a character → get a FLUX prompt optimized for Image-to-3D miniature printing',
     resolutions: FLUX_RESOLUTIONS,
-    show: { duration: false, camera: false, dialogue: false, frameMode: false, twoStage: false },
+    show: { duration: false, dialogue: false, frameMode: false, twoStage: false },
     caps: { imageRefs: MAX_IMAGE_REFS, loras: true },
   },
   dramabox: {
     id: 'dramabox', label: 'DramaBox · TTS', type: 'text', system: SYSTEM_PROMPT_DRAMABOX,
     subtitle: 'Describe a scene idea → get an expressive DramaBox TTS voice-cloning prompt',
-    show: { duration: false, camera: false, dialogue: false, frameMode: false, twoStage: false, image: false, spokenLang: true },
+    show: { duration: false, dialogue: false, frameMode: false, twoStage: false, image: false, spokenLang: true },
     // No diffusion model behind a TTS delivery prompt, so no LoRA; and its whole
     // output IS the spoken performance, so the entire prompt is written in the
     // spoken language rather than just the quoted lines.
@@ -1975,7 +1937,7 @@ export const TARGETS = {
     id: 'scriptwriter', label: 'Scriptwriter · Video', type: 'scriptwriter',
     subtitle: "Story idea → cast & location bible → director's cut → MiniMax H3 (or LTX) clip prompts",
     resolutions: LTX_RESOLUTIONS,
-    show: { duration: false, camera: false, dialogue: false, frameMode: false, twoStage: false },
+    show: { duration: false, dialogue: false, frameMode: false, twoStage: false },
     caps: {},
   },
   minimax_h3: {
@@ -1986,7 +1948,7 @@ export const TARGETS = {
     durationHint: 'MiniMax H3 requires an integer duration from 4–15s. 4–6s: one shot. 7–10s: one developed shot or 2–3 shots. 11–15s: 2–4 shots. Split an emotional moment across 2–3s shots (one expression beat each) rather than holding it in one long take. Keep the last ~1.5s free of any key beat — H3 often degrades over the final 1.2–1.7s.',
     frameModeOptions: MINIMAX_H3_FRAME_MODE_OPTIONS,
     defaultFrameMode: 'ref',
-    show: { duration: true, camera: true, dialogue: true, frameMode: true, twoStage: false, spokenLang: true },
+    show: { duration: true, dialogue: true, frameMode: true, twoStage: false, spokenLang: true },
     caps: {
       refImages: 6, audioFields: true, ratioPicker: true, structured: true,
       loras: true, clipTarget: true, refMods: true,

@@ -73,6 +73,24 @@ describe('single timeline from generated text', () => {
   })
 })
 
+describe('subject → Director slot', () => {
+  const img = (role, hash) => ({ base64: 'AAAA', mediaType: 'image/png', hash, role })
+  const refs = [img('environment', 'a'), img('subject_identity', 'b')]
+  const first = (defs) => buildSingleDirectorTimeline({
+    durationSec: 4, refImages: refs,
+    generatedText: `subject_definitions:\n${defs}\n\ndetailed_description:\n[Shot 1] (0.00–4.00s) <Subject 1> waves.`,
+  }).timeline.segments[0].prompt
+  it('follows the definition line when the location has no Subject', () => {
+    expect(first('<Picture 1> is the location reference.\n<Subject 1> is the man from <Picture 2>.')).toContain('@ref2')
+  })
+  it('follows the definition line when the location is Subject 1', () => {
+    expect(first('<Subject 1> is the room from <Picture 1>.\n<Subject 2> is the man from <Picture 2>.')).toContain('@ref1')
+  })
+  it('does not point a RefMod subject (no picture) at an image', () => {
+    expect(first('<Subject 1> is a loaded character.')).not.toContain('@ref')
+  })
+})
+
 describe('attachAnchorsToSegments', () => {
   const segs = [{ id: 'a', start: 0, length: 50, prompt: 'x', type: 'text' }, { id: 'b', start: 50, length: 50, prompt: 'y', type: 'text' }]
   const an = (f) => ({ atFrames: f, image: { b64: 'd', name: 'n' } })

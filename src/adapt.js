@@ -1,3 +1,4 @@
+import { REF_VIDEO_LINE_RE } from './refVideo'
 import { TARGETS, STYLE_OPTIONS, spokenLanguageDirective, caps, ROLE_NONE, ROLE_GENERAL, normalizeRole, imageRoleDef } from './constants'
 import { loraInstruction } from './loras'
 import { refModInstruction } from './refmods'
@@ -86,6 +87,8 @@ export function foldCaption(caption, sourceFrameMode, { hasDialogue = false } = 
         out[out.length - 1] = `${out[out.length - 1]} (intended use: ${note[1]})`
         continue
       }
+      const vid = line.match(REF_VIDEO_LINE_RE)
+      if (vid) { out.push(`Reference for ${vid[1]}: ${vid[2]}`); continue }
       if (/^Audio\s+\d+\s+—\s+voice-timbre reference/i.test(line)) {
         if (hasDialogue && !sawAudio) { out.push('Voice: reference timbre only — natural delivery.'); sawAudio = true }
         continue
@@ -411,13 +414,21 @@ export function buildWriterUserText({
     // the typed scene leads, explicitly framed as the brief, with the
     // reference block explicitly scoped to attributes only.
     if (frameMode === 'ref') {
-      const refsBlock = refModsOnly
+      const hasVideo = /^Video 1 — reference video/m.test(frameDescription || '')
+      // RefMod lines keep their own framing below, so they don't count as video-only
+      const videoOnly = hasVideo && !/^(Image \d+ — |RefMod <)/m.test(frameDescription)
+      const refModsWithVideo = hasVideo && !videoOnly && !/^Image \d+ — /m.test(frameDescription)
+      const refsBlock = videoOnly
+        ? `Reference video — a source only for the aspect(s) its line lists. Cite it as <Video 1>:\n${frameDescription}`
+        : refModsOnly || refModsWithVideo
         ? `RefMods loaded straight into the video model (no images, no <Picture N> tags) — cite each ONLY by the <Subject N>/<Location N> tag on its line; do not restate its description as the scene (any Audio lines below are voice-timbre references — "the voice of <Subject N>" names the speaker):\n${frameDescription}`
+          + (hasVideo ? '\nThe "Video 1" line is a reference video, not a RefMod: cite it as <Video 1>.' : '')
         : `Reference images — identity, wardrobe, location, style, and pose sources only. Cite them by their <Subject N>/<Picture N> labels; do not restate their descriptions as the scene:\n${frameDescription}`
+          + (hasVideo ? '\nThe "Video 1" line is a reference video, not an image: cite it as <Video 1>.' : '')
       if (scene.trim()) {
         return `MODE: ${mode}\n\n${ratioLine}Target duration: ${duration}\n\nScene / action (this is the brief — the target video's action, beats, and camera plan must be built from THIS):\n${scene}\n\n${refsBlock}${stylePart}${audioPart}${lengthPart}`
       }
-      return `MODE: ${mode}\n\n${refsBlock}\n\n${ratioLine}Target duration: ${duration}\n\nNo description provided — invent ONE fitting scene: a concrete action with a physical trigger (rule 3) and an explicit camera plan (rule 4) for the target duration. Use the reference images only to fix who/what/where via their labels — do not build the scene by re-narrating what they show.${stylePart}${audioPart}${lengthPart}`
+      return `MODE: ${mode}\n\n${refsBlock}\n\n${ratioLine}Target duration: ${duration}\n\nNo description provided — invent ONE fitting scene: a concrete action with a physical trigger (rule 3) and an explicit camera plan (rule 4) for the target duration. ${videoOnly ? 'Build the listed aspect(s) from <Video 1> and invent the rest.' : 'Use the reference images only to fix who/what/where via their labels — do not build the scene by re-narrating what they show.'}${stylePart}${audioPart}${lengthPart}`
     }
 
     const frameBlock = frameMode === 'last'
