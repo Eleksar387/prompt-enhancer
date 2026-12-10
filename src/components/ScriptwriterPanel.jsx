@@ -12,7 +12,7 @@ import {
   aspectParts, aspectSceneHint, aspectFramingHint,
   SCRIPTWRITER_NSFW_LINE, SCRIPTWRITER_NSFW_VISION_LINE,
   SPOKEN_LANGUAGES, DEFAULT_SPOKEN_LANG, spokenLangDef,
-  TARGETS, caps, targetsWithCap,
+  TARGETS, caps,
 } from '../constants'
 import { btn, shrinkToJpeg, imageHash, mapWithConcurrency, exportTimestamp } from '../utils'
 import { formatTimestamp } from '../manualH3'
@@ -28,6 +28,12 @@ import MegapixelsPicker from './MegapixelsPicker'
 import { loadComfyCfg, saveComfyCfg, sendFilm, fetchComfyOutputs, fetchComfyImageBlob, resolutionFields } from '../comfy'
 import { parseStoryOptions } from '../storyOptions'
 import { newZip } from '../zip'
+import AdminReview from './scriptwriter/AdminReview'
+import {
+  FRAME_TARGETS, FRAME_SYSTEM, PORTRAIT_DEFAULT_TARGET, DEFAULT_PROMPT_TARGET, PROMPT_TARGETS, PROMPT_TARGET_LABEL,
+  aspectRes, aspectToken, roleDef, roleLabel, preserveLabel, preserveMarker, FRAME_KEYS, FRAME_LABELS,
+  refKey, refEntityName, PACING_OPTIONS, H3_DURATIONS, LTX_DURATIONS, MAX_VOICES_PER_SHOT,
+} from './scriptwriter/shared'
 import ScriptwriterRefImages from './ScriptwriterRefImages'
 import ScriptwriterVoiceRefs from './ScriptwriterVoiceRefs'
 import LoraPanel from './LoraPanel'
@@ -96,52 +102,10 @@ const looksLikeRefusal = (text) => {
   return REFUSAL_PATTERNS.some(re => re.test(t.slice(0, 2000)))
 }
 
-
-
-// Image targets a reference-frame still (or a character portrait) can be generated
-// for. Labels and system prompts come from the target table — `caps.frameTarget`
-// marks a target as offered here — so adding one is a table edit rather than an
-// edit to this file. Only the display ORDER lives here, the same way TARGET_GROUPS
-// orders the main rail, and anything marked frameTarget but missing from the order
-// is swept in at the end so a newly-added target is never silently hidden.
-//
-// Z-Image Turbo is the default here (see PORTRAIT_DEFAULT_TARGET below) and is a
-// registered target like the rest, so nothing about it is special-cased any more.
-const FRAME_TARGET_ORDER = ['flux', 'flux2klein', 'zimage', 'sdxl']
-export const FRAME_TARGETS = [
-  ...FRAME_TARGET_ORDER,
-  ...targetsWithCap('frameTarget').map(t => t.id).filter(id => !FRAME_TARGET_ORDER.includes(id)),
-].map(id => {
-  const t = TARGETS[id]
-  return caps(t).frameTarget ? { id, label: t.short || t.label.split(' \u00b7 ')[0] } : null
-}).filter(Boolean)
-
-export const FRAME_SYSTEM = Object.fromEntries(
-  FRAME_TARGETS.map(f => [f.id, TARGETS[f.id].system]))
-
-// What a character portrait is generated with unless the user picks otherwise. Its
-// id is persisted in saved portrait drafts, so it is named once here.
-export const PORTRAIT_DEFAULT_TARGET = 'zimage'
-
 // Which writer produces a clip prompt, per the target table (`clipSystem`).
 const clipSystemFor = (id) => TARGETS[id]?.clipSystem
 
-// Phase 3 output model — one global choice for the whole run. Chosen on the
-// script-review screen so the Director (phase 2) can specialise for it.
-const DEFAULT_PROMPT_TARGET = 'minimax_h3'
-
-// Clip-prompt targets, from the table (`caps.clipTarget`), default first.
-export const PROMPT_TARGETS = targetsWithCap('clipTarget')
-  .map(t => ({ id: t.id, label: t.clipLabel || t.short || t.label.split(' \u00b7 ')[0] }))
-  .sort((a, b) => (a.id === DEFAULT_PROMPT_TARGET ? -1 : b.id === DEFAULT_PROMPT_TARGET ? 1 : 0))
-const PROMPT_TARGET_LABEL = Object.fromEntries(PROMPT_TARGETS.map(t => [t.id, t.label]))
 const DEFAULT_ASPECT_RATIO = 'land169'   // 16:9 landscape — film default
-
-// Resolve the aspect-ratio state id to its MINIMAX_H3_RESOLUTIONS entry (used as
-// the target-agnostic aspect-ratio list — only its orientation/ratio token
-// matters here, not the H3 pixel dimensions).
-const aspectRes = (id) => MINIMAX_H3_RESOLUTIONS.find(r => r.id === id) || MINIMAX_H3_RESOLUTIONS[0]
-const aspectToken = (id) => aspectParts(aspectRes(id)).token || '16:9'
 
 // Reference-image link types → a sensible default H3 role. The user can override
 // the role per image; the link (which character / location it is) drives which
@@ -155,14 +119,6 @@ const REF_LINK_TYPES = [
   { id: 'pose',      label: 'Pose',      role: 'pose_composition', preserve: 'guide'       },  // staging only — the look comes from the script
 ]
 const linkTypeDef  = (id) => REF_LINK_TYPES.find(t => t.id === id) || null
-const roleDef      = (id) => MINIMAX_H3_REF_ROLES.find(r => r.id === id) || MINIMAX_H3_REF_ROLES[0]
-const preserveDef  = (id) => MINIMAX_H3_PRESERVE_OPTIONS.find(p => p.id === id) || MINIMAX_H3_PRESERVE_OPTIONS[1]
-const roleLabel     = (id) => roleDef(id).label
-const preserveLabel = (id) => preserveDef(id).label
-const preserveMarker = (id) => preserveDef(id).marker
-
-const FRAME_KEYS = ['first', 'mid', 'last']
-const FRAME_LABELS = { first: 'First frame', mid: 'Mid frame', last: 'Last frame' }
 
 const emptyFrameEntry = () => ({
   frames: {
@@ -189,6 +145,8 @@ const serializeFramePrompts = (fps) => (fps || []).map(fp => ({
     return [k, { target: f.target, text: f.text, image: f.image || null }]
   })),
 }))
+
+export { FRAME_TARGETS, FRAME_SYSTEM, PORTRAIT_DEFAULT_TARGET, PROMPT_TARGETS }
 
 // --- reference images ------------------------------------------------------
 const MAX_REF_IMAGES = 6
@@ -252,11 +210,6 @@ const rehydrateVoiceRef = (d) => ({
   characterId: d.characterId || '',
 })
 
-// Stable identifier for a reference image across serialize / rehydrate (the
-// in-memory `id` is regenerated on load). Used to pin an explicit reference set
-// on a clip (shot.refs).
-const refKey = (im) => im.hash || (im.caption || '').trim() || im.fileName || ''
-
 // MM:SS.mmm timestamp formatting — single source of truth in manualH3.js
 // (also used by the main pipeline's own Add Guide anchor support), imported
 // rather than kept as a private copy.
@@ -316,11 +269,6 @@ const resolveRefSelection = (indices, captioned) => {
 }
 
 // Name of the bible entry a reference points at, for the folded-in text block.
-const refEntityName = (im, script) => {
-  if (im.linkType === 'character') return (script?.characters || []).find(c => c.id === im.linkId)?.name || ''
-  if (im.linkType === 'location')  return (script?.locations  || []).find(l => l.id === im.linkId)?.name || ''
-  return ''
-}
 
 // The text block folded into a phase's user message — captioned images only.
 const assembleRefBlock = (refImages, heading, script = null) => {
@@ -506,11 +454,6 @@ export const findMissingDialogue = (shots, script) => {
   return gaps
 }
 
-const PACING_OPTIONS = [
-  { id: 'tight',    label: 'Tight'    },
-  { id: 'standard', label: 'Standard' },
-  { id: 'loose',    label: 'Loose'    },
-]
 const PACING_LINE = {
   tight:    'Pacing: TIGHT — use the fewest, longest clips that respect the two-beat limit: aim for clips of 10–15 s (internal [Shot N] cuts carry the variety), about 1–2 clips per scene. Split only when a clip truly exceeds two facial beats or trips a SUBJECT LOCK trigger.',
   standard: 'Pacing: STANDARD — clips of roughly 8–12 s (internal [Shot N] cuts for variety), about 2 clips per scene.',
@@ -1416,11 +1359,6 @@ export default function ScriptwriterPanel({
   const shotDialogues = (shot, scene) => Array.isArray(shot?.dialogue)
     ? shot.dialogue.filter(d => d && d.trim())
     : (Array.isArray(scene?.dialogues) ? scene.dialogues.filter(d => d && d.trim()) : [])
-
-  // MiniMax H3's audio input takes up to two separate voice-timbre samples
-  // (ref_audio_0 / ref_audio_1 — <Audio 1> / <Audio 2> in the schema), so a
-  // shot can carry TWO voice references, not just one.
-  const MAX_VOICES_PER_SHOT = 2
 
   // Which voice reference(s) (0–2) apply to a shot. Only a shot that actually
   // carries dialogue gets any: a sample guides how an existing line sounds, it
@@ -3031,34 +2969,7 @@ export default function ScriptwriterPanel({
     />
   )
   const isH3 = promptTarget === 'minimax_h3'
-  const H3_DURATIONS = [4, 5, 6, 7, 8, 10, 12, 15]
-  const LTX_DURATIONS = [4, 8, 12, 16, 20]
   const characterNames = (ids) => (script?.characters || []).filter(c => (ids || []).includes(c.id)).map(c => c.name).join(', ')
-
-  // Admin mode (the header's "⚙ Admin" switch, App.jsx): renders right under
-  // the button that would otherwise have sent straight to the AI, not up at
-  // the top of the screen — the point is to review the message you're about
-  // to send without losing your place in the workflow.
-  const renderAdminReview = (label, review, setReview, send) => review && (
-    <div style={{ marginTop: 10, padding: '14px 16px', background: 'var(--pe-accent-bg)', border: '1px solid var(--pe-accent-line)', borderRadius: 10 }}>
-      <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-accent-ink)', marginBottom: 10 }}>
-        ⚙ Admin — review before {label} sends
-      </div>
-      <label className="label-field">System prompt</label>
-      <textarea value={review.system} onChange={e => setReview(r => ({ ...r, system: e.target.value }))}
-        rows={8} spellCheck={false}
-        className="field field-mono" style={{ marginBottom: 10 }} />
-      <label className="label-field">User message</label>
-      <textarea value={review.user} onChange={e => setReview(r => ({ ...r, user: e.target.value }))}
-        rows={10} spellCheck={false}
-        className="field field-mono" style={{ marginBottom: 10 }} />
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button onClick={() => { const r = review; setReview(null); send(r) }}
-          className="btn btn-sm btn-accent">✦ Send to AI</button>
-        <button onClick={() => setReview(null)} className="btn btn-sm">Cancel</button>
-      </div>
-    </div>
-  )
 
   return (
     <>
@@ -3236,8 +3147,8 @@ export default function ScriptwriterPanel({
                   onClick={() => { flushSync(() => setStory('')); phase1Ref.current() }}
                   title="Skip the story step and write the full script straight from the idea">skip story → write script</button>
               )}
-              {renderAdminReview('Phase 0 (Story)', reviewPhase0, setReviewPhase0, (r) => sendPhase0(r.system, r.user, r.refs, r.revertTo))}
-              {renderAdminReview('Phase 1 (Script)', reviewPhase1, setReviewPhase1, (r) => sendPhase1(r.system, r.user, r.refs, r.revertTo))}
+              <AdminReview label="Phase 0 (Story)" review={reviewPhase0} setReview={setReviewPhase0} send={(r) => sendPhase0(r.system, r.user, r.refs, r.revertTo)} />
+              <AdminReview label="Phase 1 (Script)" review={reviewPhase1} setReview={setReviewPhase1} send={(r) => sendPhase1(r.system, r.user, r.refs, r.revertTo)} />
             </>
           ) : (
             <div>
@@ -3731,7 +3642,7 @@ export default function ScriptwriterPanel({
               : sceneBusy !== null ? '✦ Rewriting a scene…'
               : directorsCut ? "↻ Re-run Director's Cut" : "→ Director's Cut"}
           </button>
-          {renderAdminReview("Phase 2 (Director's Cut)", reviewPhase2, setReviewPhase2, (r) => sendPhase2(r.system, r.user, r.refs, r.isH3))}
+          <AdminReview label="Phase 2 (Director's Cut)" review={reviewPhase2} setReview={setReviewPhase2} send={(r) => sendPhase2(r.system, r.user, r.refs, r.isH3)} />
           {directorsCut && phase === 'script' && (
             <div style={{ display: 'flex', gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
               <button onClick={() => navigateTo('dircut')} disabled={navBusy()} className="btn btn-lg">→ Director's Cut (keep current)</button>
