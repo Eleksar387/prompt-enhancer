@@ -15,6 +15,8 @@ export const DIRS = {
   queue: join(DATA_DIR, 'queue'),
   library: join(DATA_DIR, 'library'),
   voiceLibrary: join(DATA_DIR, 'voiceLibrary'),
+  videoLibrary: join(DATA_DIR, 'videoLibrary'),
+  films: join(DATA_DIR, 'films'),
   trash: join(DATA_DIR, 'trash'),
   tmp: join(DATA_DIR, 'tmp'),
 }

@@ -13,9 +13,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { systemPromptFor } from '../constants'
 
-export function useAdminReview(target, frameMode, craft = false, model = '') {
+export function useAdminReview(target, frameMode, craft = false, model = '', suffix = '') {
   const [mode, setMode] = useState(false)
-  const [system, setSystem] = useState(() => systemPromptFor(target, frameMode, craft, model))
+  const [system, setSystem] = useState(() => systemPromptFor(target, frameMode, craft, model) + suffix)
   const [systemOpen, setSystemOpen] = useState(false)
   const [userMsg, setUserMsg] = useState('')
   const [pending, setPending] = useState(false)
@@ -29,10 +29,10 @@ export function useAdminReview(target, frameMode, craft = false, model = '') {
   const h3ModeRef = useRef(null)
 
   useEffect(() => {
-    setSystem(systemPromptFor(target, frameMode, craft, model))
+    setSystem(systemPromptFor(target, frameMode, craft, model) + suffix)
     setPending(false)
     setUserMsg('')
-  }, [target, frameMode, craft, model])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [target, frameMode, craft, model, suffix])   // eslint-disable-line react-hooks/exhaustive-deps
 
   // Called by the writer instead of sending: hold the assembled message and its
   // snapshot, and surface them for review.

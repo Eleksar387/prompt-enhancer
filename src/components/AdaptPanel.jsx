@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import {
+import { aspectParts,
   TARGETS, DURATION_OPTIONS, PROMPT_LENGTH_INJECT, systemPromptFor, caps,
 } from '../constants'
 import { btn, selStyle, presetById } from '../utils'
@@ -197,7 +197,7 @@ export default function AdaptPanel({
               <label style={lbl}>Aspect ratio <span style={sub}>· T2VA needs a concrete ratio</span></label>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
                 {dest.resolutions.map(p => (
-                  <button key={p.id} onClick={() => setAdaptRatioId(p.id)} title={p.note} style={btn(adaptRatioId === p.id)}>{p.label}</button>
+                  <button key={p.id} onClick={() => setAdaptRatioId(p.id)} title={p.note} style={btn(adaptRatioId === p.id)}>{aspectParts(p).token}</button>
                 ))}
               </div>
             </>

@@ -8,7 +8,7 @@
 
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { PROMPT_NODE, IMAGE_NODE, GUIDE_IMAGE_NODE, DURATION_NODE, LORA_NODE, REFMOD_NODE, countImageSlots, countGuideSlots, hasPromptNode, hasDurationNode, countLoraSlots, countRefModSlots, patchForClip, patchWorkflowForClip, findDirectorNode, directorWidgetValues } from "./patch.js";
+import { PROMPT_NODE, IMAGE_NODE, GUIDE_IMAGE_NODE, DURATION_NODE, LORA_NODE, REFMOD_NODE, countImageSlots, countGuideSlots, hasPromptNode, hasDurationNode, countLoraSlots, countRefModSlots, patchForClip, patchWorkflowForClip, findDirectorNode, directorWidgetValues, findGenerators, patchStockForClip, VIDEO_PATH_NODE } from "./patch.js";
 
 function el(tag, attrs, children) {
   const node = document.createElement(tag);
@@ -111,13 +111,35 @@ async function pollHistory(promptId, { intervalMs = 2000, timeoutMs = 600000 } =
       const run = hist[promptId];
       if (run) {
         const status = run.status?.status_str;
-        if (status === "success") return { ok: true };
+        if (status === "success") return { ok: true, outputs: run.outputs || {} };
         if (status === "error") return { ok: false, error: "ComfyUI reported an error — check its console." };
       }
     }
     await new Promise((r) => setTimeout(r, intervalMs));
   }
   return { ok: false, error: "Timed out waiting for this clip." };
+}
+
+// The video file a clip's save node wrote (its filename starts with the stamped output name).
+function savedVideo(outputs, outputName) {
+  for (const node of Object.values(outputs || {})) {
+    for (const f of [...(node.images || []), ...(node.videos || []), ...(node.gifs || [])]) {
+      if (f.type === "output" && f.filename?.startsWith(outputName) && /\.(mp4|webm|mkv|mov)$/i.test(f.filename)) return f;
+    }
+  }
+  return null;
+}
+
+// Join a chained film's clips on the server into one new video.
+async function joinFilm(title, files) {
+  const res = await fetch("/prompt_enhancer/join_film", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title, files }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}` + (res.status === 404 ? " — restart ComfyUI to load the new route" : ""));
+  return data; // { filename, subfolder }
 }
 
 // Ask ComfyUI to drop its loaded models and free cached memory (POST /free) — the bridge's
@@ -135,9 +157,27 @@ async function freeComfyMemory() {
   } catch { return false; }
 }
 
+// Model lists and optional nodes the stock-node path needs, from ComfyUI itself.
+async function fetchStockInfo() {
+  const info = async (cls) => {
+    try {
+      const res = await fetch(`/object_info/${cls}`);
+      return res.ok ? (await res.json())[cls] : undefined;
+    } catch { return undefined; }
+  };
+  // COMBO specs are `[[...names], {}]` or `["COMBO", { options }]`
+  const options = (spec) => (Array.isArray(spec?.[0]) ? spec[0] : spec?.[1]?.options || []);
+  const [lora, mods, video] = await Promise.all([info("LoraLoaderModelOnly"), info("MiniMaxH3RefModsLoader"), info(VIDEO_PATH_NODE)]);
+  return {
+    loraNames: options(lora?.input?.required?.lora_name),
+    refModNames: options(mods?.input?.required?.mod_1).filter((n) => n !== "(none)"),
+    hasVideoPathNode: !!video,
+  };
+}
+
 // --- UI ------------------------------------------------------------------
 
-function buildReviewPanel(manifest, promptOutput, workflow, onClose) {
+function buildReviewPanel(manifest, promptOutput, workflow, stock, onClose, autoRun = false) {
   // Docked to a corner, NOT a full-screen modal with a dark backdrop — a
   // modal blocked the whole canvas, including any preview node's live output
   // while clips were actually rendering, which defeats a big part of the
@@ -163,7 +203,13 @@ function buildReviewPanel(manifest, promptOutput, workflow, onClose) {
   // template) is expected and silent, not a warning.
   const guideSlots = countGuideSlots(promptOutput);
   const maxGuidesNeeded = Math.max(0, ...manifest.clips.map((c) => (c.guides || []).length));
-  const promptOk = hasPromptNode(promptOutput);
+  // No PEClipPrompt node → fill the stock nodes around the H3 generator instead.
+  const stockMode = !hasPromptNode(promptOutput) && !!stock;
+  const generators = stockMode ? findGenerators(promptOutput) : [];
+  const patchStock = (clip, i) => patchStockForClip(promptOutput, clip, { ...stock, clipIndex: i });
+  const plans = stockMode ? manifest.clips.map(patchStock) : [];
+  const blockers = [...new Set(plans.flatMap((p) => p.blockers))];
+  const promptOk = stockMode ? blockers.length === 0 : hasPromptNode(promptOutput);
 
   const minBtn = el("span", { title: "Minimize / expand" }, [document.createTextNode("▁")]);
   // Stays visible even while `body` is minimized, so a glance at the header
@@ -187,14 +233,14 @@ function buildReviewPanel(manifest, promptOutput, workflow, onClose) {
   panel.append(header, body);
   const panelDrag = makeDraggable(panel, header, "pe-bridge-panel-pos");
 
-  const problems = [];
-  if (!promptOk) problems.push(`Your loaded workflow has no ${PROMPT_NODE} node — add one before running.`);
-  if (maxNeeded > slots) {
+  const problems = [...blockers];
+  if (!stockMode && !promptOk) problems.push(`Your loaded workflow has no ${PROMPT_NODE} node — add one before running.`);
+  if (!stockMode && maxNeeded > slots) {
     problems.push(
       `A clip needs ${maxNeeded} reference image(s), but your loaded workflow only has ${slots} ${IMAGE_NODE} node(s) (by highest index+1). Add more, or this clip's extra references will be skipped.`
     );
   }
-  if (maxGuidesNeeded > guideSlots) {
+  if (!stockMode && maxGuidesNeeded > guideSlots) {
     problems.push(
       `A clip needs ${maxGuidesNeeded} Add-Guide timeline anchor(s), but your loaded workflow only has ${guideSlots} ${GUIDE_IMAGE_NODE} node(s) (by highest index+1). Add more, or this clip's extra guides will be skipped.`
     );
@@ -204,14 +250,14 @@ function buildReviewPanel(manifest, promptOutput, workflow, onClose) {
   // The zero-slot case (loraSlots === 0) gets its own louder, must-acknowledge
   // block below instead of appearing here too — no point saying the same
   // thing twice.
-  if (maxLorasNeeded > loraSlots && loraSlots > 0) {
+  if (!stockMode && maxLorasNeeded > loraSlots && loraSlots > 0) {
     problems.push(
       `A clip needs ${maxLorasNeeded} LoRA(s), but your loaded workflow only has ${loraSlots} PEClipLora node(s). Add more, or the extra LoRAs will be skipped.`
     );
   }
   const refModSlots = countRefModSlots(promptOutput);
   const maxRefModsNeeded = Math.max(0, ...manifest.clips.map((c) => (c.refMods || []).length));
-  if (maxRefModsNeeded > refModSlots && refModSlots > 0) {
+  if (!stockMode && maxRefModsNeeded > refModSlots && refModSlots > 0) {
     problems.push(
       `A clip needs ${maxRefModsNeeded} RefMod(s), but your loaded workflow only has ${refModSlots} PEClipRefMod node(s). Add more, or the extra RefMods will be skipped.`
     );
@@ -230,16 +276,21 @@ function buildReviewPanel(manifest, promptOutput, workflow, onClose) {
   // support entirely). This gets its own loud, must-acknowledge block rather
   // than folding into the skimmable `problems` list above, and disables
   // Run until acknowledged.
-  const criticalProblems = [];
-  if (maxLorasNeeded > 0 && loraSlots === 0) {
+  const criticalProblems = stockMode
+    ? plans.flatMap((p, i) => p.critical.map((c) => `Clip ${manifest.clips[i].clipNumber}: ${c}`))
+    : [];
+  if (!stockMode && maxLorasNeeded > 0 && loraSlots === 0) {
     criticalProblems.push(
       `This film needs LoRA(s), but your loaded workflow has ZERO ${LORA_NODE} node(s) — every clip's LoRA will be silently skipped. This usually means the loaded workflow or the installed bridge pack is out of date, not a one-off: double-check you reopened the right workflow file fresh, and that ComfyUI's custom_nodes/comfyui-prompt-enhancer-bridge was actually redeployed and ComfyUI restarted.`
     );
   }
-  if (maxRefModsNeeded > 0 && refModSlots === 0) {
+  if (!stockMode && maxRefModsNeeded > 0 && refModSlots === 0) {
     criticalProblems.push(
       `This film needs RefMod(s), but your loaded workflow has ZERO ${REFMOD_NODE} node(s) — every clip's RefMod will be silently skipped and the character/subject it carries will NOT appear in the render. This usually means the loaded workflow or the installed bridge pack is out of date, not a one-off: double-check you reopened the right workflow file fresh, and that ComfyUI's custom_nodes/comfyui-prompt-enhancer-bridge was actually redeployed and ComfyUI restarted.`
     );
+  }
+  if (!stockMode && manifest.clips.some((c) => c.chain)) {
+    criticalProblems.push(`This is a chained film, which only works with the stock chain workflow (no ${PROMPT_NODE} node).`);
   }
   let ackBox = null;
   if (criticalProblems.length) {
@@ -258,7 +309,22 @@ function buildReviewPanel(manifest, promptOutput, workflow, onClose) {
   // node doesn't stop anything from running, it just means every clip
   // renders at whatever fixed length the template already had — worth
   // knowing before a run, not worth refusing to run over.
-  if (!hasDurationNode(promptOutput)) {
+  if (stockMode) {
+    body.append(el("div", {
+      style: { background: "#2a2f3a", border: "1px solid #57a", borderRadius: "6px", padding: "8px", marginBottom: "12px" },
+    }, [document.createTextNode(`ℹ No ${PROMPT_NODE} node — filling the stock nodes of a queued copy. Your canvas is not changed.`)]));
+  }
+  // Several generator nodes: let the user choose, then rebuild the panel for that one.
+  if (generators.length > 1) {
+    const select = el("select", { style: { marginBottom: "12px", width: "100%" } }, [
+      el("option", { value: "" }, [document.createTextNode("Pick the generator node…")]),
+      ...generators.map((id) => el("option", { value: id, selected: stock.generatorId === id }, [document.createTextNode(`Generator #${id}`)])),
+    ]);
+    select.addEventListener("change", () =>
+      buildReviewPanel(manifest, promptOutput, workflow, { ...stock, generatorId: select.value || undefined }, onClose));
+    body.append(select);
+  }
+  if (!stockMode && !hasDurationNode(promptOutput)) {
     body.append(el("div", {
       style: { background: "#3a3a2a", border: "1px solid #aa5", borderRadius: "6px", padding: "8px", marginBottom: "12px" },
     }, [document.createTextNode(
@@ -267,7 +333,7 @@ function buildReviewPanel(manifest, promptOutput, workflow, onClose) {
   }
 
   const list = el("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } });
-  manifest.clips.forEach((clip) => {
+  manifest.clips.forEach((clip, index) => {
     const refLine = clip.references.length
       ? clip.references.map((r, i) => `#${i}: ${r.file.split("/").pop()}`).join("  ·  ")
       : "(no references — T2VA)";
@@ -286,12 +352,15 @@ function buildReviewPanel(manifest, promptOutput, workflow, onClose) {
       style: { border: "1px solid #444", borderRadius: "6px", padding: "8px" },
     }, [
       el("div", { style: { fontWeight: "bold" } }, [document.createTextNode(
-        `Clip ${clip.clipNumber} — ${clip.sceneTitle || ""} · ${clip.mode} · ${clip.durationSec}s`
+        `Clip ${clip.clipNumber} — ${clip.sceneTitle || ""} · ${clip.mode} · ${clip.durationSec}s` +
+        (clip.chain ? (clip.chain.continues ? " · ↪ continues" : " · ✂ new chain") : "") +
+        (clip.chain?.index ? ` · take, film slot ${clip.chain.index}` : "")
       )]),
       el("div", { style: { color: "#aaa", margin: "4px 0" } }, [document.createTextNode(refLine)]),
       ...(guideLine ? [el("div", { style: { color: "#8ab", margin: "0 0 4px" } }, [document.createTextNode("Add Guide: " + guideLine)])] : []),
       ...(loraLine ? [el("div", { style: { color: "#b9a", margin: "0 0 4px" } }, [document.createTextNode("LoRAs: " + loraLine)])] : []),
       ...(refModLine ? [el("div", { style: { color: "#9bb", margin: "0 0 4px" } }, [document.createTextNode("RefMods: " + refModLine)])] : []),
+      ...(plans[index]?.changes || []).map((c) => el("div", { style: { color: "#9a9", fontSize: "11px" } }, [document.createTextNode(c)])),
       el("div", { style: { color: "#ccc", fontStyle: "italic" } }, [document.createTextNode(preview + "…")]),
       el("div", { class: "pe-status", style: { marginTop: "4px", color: "#7ab" } }, []),
     ]));
@@ -331,13 +400,17 @@ function buildReviewPanel(manifest, promptOutput, workflow, onClose) {
     body.hidden = true;
     minBtn.textContent = "▢";
     const rows = list.querySelectorAll(".pe-status");
+    let stopped = false;
+    const films = []; // one saved video per clip, in film order
     for (let i = 0; i < manifest.clips.length; i++) {
       const clip = manifest.clips[i];
       const row = rows[i];
       headerStatus.textContent = `clip ${i + 1}/${manifest.clips.length} — queuing…`;
       row.textContent = "queuing…";
+      let plan = null;
       try {
-        const patched = patchForClip(promptOutput, clip);
+        plan = stockMode ? patchStock(clip, i) : null;
+        const patched = plan ? plan.prompt : patchForClip(promptOutput, clip);
         // `workflow` is the real captured graph, cloned and patched per clip
         // (patchWorkflowForClip mirrors patched's own literal values into
         // each PEClip* node's widgets_values) rather than {}: an empty
@@ -352,25 +425,64 @@ function buildReviewPanel(manifest, promptOutput, workflow, onClose) {
         if (!promptId) throw new Error("ComfyUI didn't return a prompt_id.");
         row.textContent = `queued (${promptId.slice(0, 8)}…) — rendering…`;
         headerStatus.textContent = `clip ${i + 1}/${manifest.clips.length} — rendering…`;
-        const result = await pollHistory(promptId);
+        // Takes of one film clip don't depend on each other: leave them all in ComfyUI's
+        // queue (the app reads the results), so this tab may be closed.
+        if (clip.chain?.index) {
+          row.textContent = `queued (${promptId.slice(0, 8)}…)`;
+          continue;
+        }
+        // a chain clip may take long, and giving up early would stop the chain
+        const result = await pollHistory(promptId, plan?.chain ? { timeoutMs: 4 * 3600 * 1000 } : {});
+        films[i] = result.ok ? savedVideo(result.outputs, clip.outputName) : null;
         row.textContent = result.ok ? "✓ done" : `✗ ${result.error}`;
         row.style.color = result.ok ? "#8c8" : "#c88";
+        if (!result.ok && plan?.chain) { stopped = true; break; }
       } catch (e) {
         row.textContent = `✗ ${e.message || e}`;
         row.style.color = "#c88";
+        if (plan?.chain) { stopped = true; break; }
       }
     }
-    status.textContent = "All clips submitted.";
-    headerStatus.textContent = "✓ all submitted";
-    if (freeBox.checked) {
+    status.textContent = stopped ? "Chain stopped: a clip failed, so the following ones were not queued." : "All clips submitted.";
+    headerStatus.textContent = stopped ? "✗ chain stopped" : "✓ all submitted";
+    // takes are still rendering at this point — nothing to unload yet
+    if (freeBox.checked && !stopped && !manifest.clips.some((c) => c.chain?.index)) {
       // Once, after the whole film — never between clips, which would reload the models each time.
       const freed = await freeComfyMemory();
       status.textContent = freed ? "All clips done — ComfyUI models unloaded." : "All clips done — couldn't ask ComfyUI to unload (POST /free failed).";
     }
+    if (manifest.joinFilm && !stopped) await runJoin(films);
   });
 
-  body.append(freeLabel, runBtn, closeBtn, status);
+  // Joining reads the finished clips only, so it can be retried; the clips stay as they are.
+  const joinStatus = el("div", { style: { marginTop: "8px" } }, []);
+  async function runJoin(films) {
+    const missing = manifest.clips.filter((_, i) => !films[i]).map((c) => c.clipNumber);
+    if (missing.length) {
+      joinStatus.textContent = `Film not joined: no saved video for clip ${missing.join(", ")}.`;
+      headerStatus.textContent = "✗ not joined";
+      return;
+    }
+    joinStatus.textContent = headerStatus.textContent = "joining the film…";
+    try {
+      const film = await joinFilm(manifest.runLabel || manifest.title, films.map(({ filename, subfolder }) => ({ filename, subfolder })));
+      joinStatus.textContent = `🎬 Film: output/${film.subfolder ? film.subfolder + "/" : ""}${film.filename}`;
+      headerStatus.textContent = "✓ film joined";
+    } catch (e) {
+      joinStatus.textContent = `Joining failed: ${e.message || e} `;
+      joinStatus.append(el("button", { onclick: () => runJoin(films) }, [document.createTextNode("Retry join")]));
+      headerStatus.textContent = "✗ join failed";
+    }
+  }
+
+  body.append(freeLabel, runBtn, closeBtn, status, joinStatus);
   document.body.append(panel);
+
+  // Sent from the app: queue without a click, unless something would not be applied as asked.
+  if (autoRun) {
+    if (!problems.length && !criticalProblems.length && !runBtn.disabled) runBtn.click();
+    else status.textContent = "Not queued automatically — check the warnings above, then press Run.";
+  }
 }
 
 // Director path: put the film into the MiniMax H3 Director node and STOP. Nothing is queued —
@@ -406,6 +518,21 @@ async function handleZipFile(file) {
     alert(`Prompt Enhancer Bridge: couldn't stage that zip.\n\n${e.message || e}`);
     return;
   }
+  await handleStaged(data);
+}
+
+// Tell the server which tab was used last — that is where the app's "→ ComfyUI" lands.
+function reportFocus() {
+  if (!api.clientId) return;
+  fetch("/prompt_enhancer/focus", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ clientId: api.clientId }),
+  }).catch(() => {});
+}
+
+// A staged film, from a dropped zip or (autoRun) sent by the app.
+async function handleStaged(data, { autoRun = false } = {}) {
   // A workflow with a Director node gets the Director path; one without (a PEClip* template)
   // falls through to the original review-and-run flow, so older setups keep working.
   if (data.manifest?.director && !data.manifest.director.timeline) {
@@ -428,12 +555,19 @@ async function handleZipFile(file) {
     alert(`Prompt Enhancer Bridge: couldn't read the currently loaded workflow.\n\n${e.message || e}`);
     return;
   }
-  buildReviewPanel(data.manifest, promptOutput, workflow);
+  const stock = hasPromptNode(promptOutput) ? null : { ...(await fetchStockInfo()), runId: data.runId };
+  buildReviewPanel(data.manifest, promptOutput, workflow, stock, undefined, autoRun);
 }
 
 app.registerExtension({
   name: "PromptEnhancer.Bridge",
   async setup() {
+    api.addEventListener("pe_bridge.film", (e) => handleStaged(e.detail, { autoRun: true }));
+    api.addEventListener("status", reportFocus, { once: true });
+    api.addEventListener("reconnected", reportFocus);
+    window.addEventListener("focus", reportFocus);
+    reportFocus();
+
     const input = el("input", { type: "file", accept: ".zip", style: { display: "none" } });
     input.addEventListener("change", () => {
       if (input.files[0]) handleZipFile(input.files[0]);

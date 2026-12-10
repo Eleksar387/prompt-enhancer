@@ -9,9 +9,9 @@ import { checkH3Prompt } from '../h3PromptCheck'
 // Ref2VA reference cross-check; unused for the other four modes. `anchors`
 // (Scriptwriter Timeline/Add Guide anchors, `[{ pictureN, atSeconds }]`) is
 // optional, Ref2VA-only.
-export default function H3SyntaxBadge({ text, mode, refImages = [], anchors = [] }) {
+export default function H3SyntaxBadge({ text, mode, refImages = [], anchors = [], refVideo = null }) {
   const [open, setOpen] = useState(false)
-  const result = useMemo(() => checkH3Prompt(text, { mode, refImages, anchors }), [text, mode, refImages, anchors])
+  const result = useMemo(() => checkH3Prompt(text, { mode, refImages, anchors, refVideo }), [text, mode, refImages, anchors, refVideo])
   if (!text || !mode) return null
 
   const { ok, errors, warnings } = result

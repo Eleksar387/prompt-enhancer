@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { flushSync } from 'react-dom'
 import JSZip from 'jszip'
 import {
-  TARGETS, TARGET_GROUPS, DURATION_OPTIONS, OUTPUT_COUNT_OPTIONS, VARIANT_TEMPS, VARIANT_NUDGES,
+  TARGETS, TARGET_GROUPS, DURATION_OPTIONS, H3_CHAIN_ADDENDUM, OUTPUT_COUNT_OPTIONS, VARIANT_TEMPS, VARIANT_NUDGES,
   GROK_IMAGE_RESOLUTIONS,
   STYLE_OPTIONS, CREATIVITY_OPTIONS, CAMERA_GROUPS,
   PROMPT_LENGTH_OPTIONS, PROMPT_LENGTH_INJECT,
@@ -13,7 +13,10 @@ import {
   systemPromptFor, caps, aspectParts, MINIMAX_H3_RESOLUTIONS,
 } from './constants'
 import { loadCfg, saveCfg, callOllama, generateImages, generateImagesGemini, generateVideo, fetchModels, pickWriter, pickVision, providerOf, isAnthropic, isGrok, isOpenRouter, isLlamaCpp, isLangdock, isCloud, setUnloadQuiet, unloadAfterRun } from './api'
-import { loadComfyCfg, saveComfyCfg, uploadImage as uploadComfyImage, sendShot as sendComfyShot } from './comfy'
+import { loadComfyCfg, saveComfyCfg, uploadImage as uploadComfyImage, sendFilm, resolutionFields } from './comfy'
+import { useFilm } from './hooks/useFilm'
+import FilmPanel from './components/FilmPanel'
+import { filmMessageBlock, clipPlan, takeChain, takeOutputName, sendBlocker, seenFrameTimes, VISION_PROMPT_FILM_END } from './filmChain'
 import {
   listHistory, getHistoryEntry, addHistoryEntry, deleteHistoryEntry, updateHistoryEntry,
   clearHistory as dbClearHistory, generateId, migrateFromLocalStorage, migrateFromIndexedDB,
@@ -22,6 +25,7 @@ import {
   listLibrary, addLibraryItem, updateLibraryItem, deleteLibraryItem,
   listImageMeta, patchImageMetaRecord,
   listVoiceLibrary, addVoiceLibraryItem, updateVoiceLibraryItem, deleteVoiceLibraryItem,
+  listVideoLibrary, addVideoLibraryItem, deleteVideoLibraryItem,
   checkHealth, setWriteErrorHandler, HISTORY_EXPORT_URL,
 } from './db'
 import { btn, selStyle, presetById, syllableBudget, imageHash, visionCacheKey, mapWithConcurrency, blobUrlToBase64, shrinkToJpeg, exportTimestamp } from './utils'
@@ -35,6 +39,7 @@ import ScriptwriterPanel from './components/ScriptwriterPanel'
 import MinimaxRefPanel from './components/MinimaxRefPanel'
 import ImageRefsPanel from './components/ImageRefsPanel'
 import AdaptPanel from './components/AdaptPanel'
+import MegapixelsPicker from './components/MegapixelsPicker'
 import LoraPanel from './components/LoraPanel'
 import RefModPanel from './components/RefModPanel'
 import QueuePanel from './components/QueuePanel'
@@ -52,6 +57,11 @@ import {
 import { buildSingleDirectorTimeline } from './directorExport'
 import { buildStylePart, buildWriterUserText, h3ModeFor, DISTILL_SYSTEM, buildDistillUserText, shouldDistill, acceptDistilled, H3_REF_DISTILL_SYSTEM, buildH3RefDistillUserText, splitDistilledCaptions, knownRefCaption, extractRefImageCaption, buildRefineUserText, REFINE_SYSTEM_ADDENDUM } from './adapt'
 import H3SyntaxBadge from './components/H3SyntaxBadge'
+import {
+  REF_VIDEO_ADDENDUM, VISION_PROMPT_REF_VIDEO, buildRefVideoBlock, refVideoVisionContent,
+  sampleRefVideoFrames, refVideoExt, refVideoFromSnap,
+  VIDEO_CAPTION_KEY, knownVideoDescription, collectVideos, selectSections, REF_VIDEO_UNSPLIT_MESSAGE,
+} from './refVideo'
 import HighlightedTextarea from './components/HighlightedTextarea'
 import { stripCrossCutTags, sceneRequestsSpeech, wordBudget } from './dialogueSpans'
 import { notifyDone, setNotifyQuiet } from './notify'
@@ -261,6 +271,7 @@ export default function App() {
   const [imageMeta, setImageMeta]     = useState({})   // per-image role + per-role descriptions, by content hash — see server/imageMetaStore.mjs
   const [library, setLibrary]         = useState([])   // standalone reusable images — see "Reuse image from history"
   const [voiceLibrary, setVoiceLibrary] = useState([])  // standalone reusable voice samples — see "Reuse voice"
+  const [videoLibrary, setVideoLibrary] = useState([])  // reference clips kept for reuse — see "Reuse video"
   const [historyOpen, setHistoryOpen] = useState(false)
   const [restoringId, setRestoringId] = useState(null)   // entry whose inline fetch is in flight
   const [projects, setProjects]       = useState([])
@@ -270,7 +281,16 @@ export default function App() {
   // Declared after `t`/`frameMode` further down would be neater, but state has to
   // come before the effects that use it; the hook itself owns the reset-on-target
   // -change effect. See src/hooks/useAdminReview.js.
-  const admin = useAdminReview(TARGETS[target], frameMode, cfg.craftRules !== false, models.length ? writerModel : writerManual.trim())
+  // H3 reference video: only counts on MiniMax H3 in reference mode.
+  const activeVideo = target === 'minimax_h3' && frameMode === 'ref' ? imgs.refVideo : null
+  // Iterative film (src/filmChain.js): H3 reference or text-to-video only.
+  const filmApi = useFilm({ comfyUrl: comfyCfg.url, describe: (video) => describeClipRef.current(video) })
+  const describeClipRef = useRef(null)
+  const [takeCount, setTakeCount] = useState(1)
+  const filmAllowed = target === 'minimax_h3' && (frameMode === 'ref' || (frameMode === 'single' && !imgs.firstImg))
+  const film = filmAllowed ? filmApi.film : null
+  const videoAddendum = (activeVideo ? REF_VIDEO_ADDENDUM : '') + (film ? H3_CHAIN_ADDENDUM : '')
+  const admin = useAdminReview(TARGETS[target], frameMode, cfg.craftRules !== false, models.length ? writerModel : writerManual.trim(), videoAddendum)
   // Queue: pending "generate this later" items, persisted server-side (see db.js).
   // The hook owns its state and the run bookkeeping every job kind shares; the two
   // job bodies stay here, below. See src/hooks/useQueue.js.
@@ -313,7 +333,7 @@ export default function App() {
     target, duration, style, creativity, frameMode, negative, scene,
     dialogue, delivery, spokenLangId, activeLoraIds, loraSubjects, loraStrengths, manualMode, activeRefModIds, refModSubjects,
     firstImg: imgs.firstImg, midImg: imgs.midImg, lastImg: imgs.lastImg,
-    h3RatioId, soundscape, music, refImages: imgs.refImages, refAudios: imgs.refAudios,
+    h3RatioId, soundscape, music, refImages: imgs.refImages, refAudios: imgs.refAudios, refVideo: activeVideo,
     promptLength,
   }
 
@@ -329,7 +349,7 @@ export default function App() {
       manualMode: setManualMode,
       firstImg: imgs.setFirstImg, midImg: imgs.setMidImg, lastImg: imgs.setLastImg,
       h3RatioId: setH3RatioId, soundscape: setSoundscape, music: setMusic,
-      refImages: imgs.setRefImages, refAudios: imgs.setRefAudios,
+      refImages: imgs.setRefImages, refAudios: imgs.setRefAudios, refVideo: imgs.setRefVideo,
     }
     for (const [key, value] of Object.entries(values)) setters[key]?.(value)
   }
@@ -378,6 +398,7 @@ export default function App() {
       listLibrary().then(setLibrary).catch(() => {})
       listImageMeta().then(m => setImageMeta(m && typeof m === 'object' ? m : {})).catch(() => {})
       listVoiceLibrary().then(setVoiceLibrary).catch(() => {})
+      listVideoLibrary().then(setVideoLibrary).catch(() => {})
     }
     boot()
     const ping = setInterval(() => {
@@ -463,6 +484,10 @@ export default function App() {
   // queue.refresh()) is simplest and correct.
   const refreshLibrary = useCallback(() => listLibrary().then(setLibrary).catch(() => {}), [])
 
+  // Latest records, for an async writer that must not overwrite a newer edit.
+  const imageMetaRef = useRef({})
+  imageMetaRef.current = imageMeta
+
   // One role + per-role descriptions record per image, keyed by content hash.
   // Merged into local state at once (the gallery and the Reference Image panel
   // read it) and PATCHed to the sidecar, which merges `captions` per role key.
@@ -546,6 +571,23 @@ export default function App() {
       mediaType: audioItem.mediaType, base64: audioItem.base64, characterName: contextName || '',
     }).then(refreshVoiceLibrary)
   }, [refreshVoiceLibrary, renameVoiceLibraryCharacter])
+
+  // ── video library ("Reuse video") ────────────────────────────────────────
+  // Failures reject, so the caller can show them instead of looking saved.
+  const refreshVideoLibrary = useCallback(() => listVideoLibrary().then(setVideoLibrary).catch(() => {}), [])
+  const addVideoToLibrary = useCallback((video) => addVideoLibraryItem({
+    id: video.id || generateId(), ts: video.ts || Date.now(), fileName: video.fileName, mediaType: video.mediaType,
+    base64: video.base64, duration: video.duration, take: video.take, preserve: video.preserve, note: video.note || '',
+    keepLook: !!video.keepLook, keepSetting: !!video.keepSetting,
+  }).then(refreshVideoLibrary), [refreshVideoLibrary])
+  const removeVideoFromLibrary = useCallback((id) => deleteVideoLibraryItem(id).then(refreshVideoLibrary), [refreshVideoLibrary])
+  const saveVideoDescription = useCallback((hash, text) =>
+    patchImageMeta(hash, { captions: { [VIDEO_CAPTION_KEY]: text } }), [patchImageMeta])
+
+  const videoLibraryProps = useMemo(() => ({
+    items: collectVideos(history, videoLibrary), imageMeta,
+    onAdd: addVideoToLibrary, onRemove: removeVideoFromLibrary, onSaveDescription: saveVideoDescription,
+  }), [history, videoLibrary, imageMeta, addVideoToLibrary, removeVideoFromLibrary, saveVideoDescription])
 
   // Apply ONE entry's change locally instead of re-listing everything.
   //
@@ -783,13 +825,13 @@ export default function App() {
   // people know it by (minimax_h3 -> minimax).
   const modelSlug = (id) => TARGETS[id]?.slug || id.replace(/_/g, '-')
 
-  // Builds one zip — the shared input image(s) + shared voice-reference audio
+  // Builds one zip (returns { blob, name }) — the shared input image(s) + shared voice-reference audio
   // (imgs.refAudios, MiniMax H3 ref mode only — [] everywhere else) plus
-  // `variantResults`' prompt(s)/renders/manifest — and triggers its download.
+  // `variantResults`' prompt(s)/renders/manifest.
   // Shared between the normal (all variants in one zip) and per-variant
   // ("3 variants" mode, see exportBundle below) export paths so both stay
   // byte-identical in everything except which prompt(s) they carry.
-  const buildExportZip = async (variantResults, filenameSuffix) => {
+  const buildExportZip = async (variantResults, filenameSuffix, perClip = null) => {
     const zip = new JSZip()
     const images = currentImages()
     for (const img of images) zip.file(img.name, img.base64, { base64: true })
@@ -797,6 +839,8 @@ export default function App() {
       const ext = (a.fileName && a.fileName.includes('.') ? a.fileName.split('.').pop() : imgExt(a.mediaType)).toLowerCase()
       zip.file(`voice-reference-${i + 1}.${ext}`, a.base64, { base64: true })
     })
+    const videoFile = activeVideo ? `reference-video.${refVideoExt(activeVideo)}` : ''
+    if (videoFile) zip.file(videoFile, activeVideo.base64, { base64: true })
     const single = variantResults.length === 1
     variantResults.forEach((r, i) => {
       if (r.text) zip.file(single ? 'prompt.txt' : `prompt-${i + 1}.txt`, r.text)
@@ -833,11 +877,20 @@ export default function App() {
           promptFile: single ? 'prompt.txt' : `prompt-${i + 1}.txt`,
           promptText: r.text,
           mode: images.length ? `image-to-${t.type}` : `text-to-${t.type}`,
+          // the bridge warns when first/last frames would land on a reference-only node
+          ...(show.frameMode ? { frameMode } : {}),
           // `duration` is a free-text label ('8 seconds', '97 frames (~4 seconds)'),
           // not a number — pull the seconds figure out the same way syllableBudget() does.
           durationSec: show.duration ? (parseFloat(String(duration || '').match(/(\d+(?:\.\d+)?)\s*seconds?/)?.[1]) || null) : null,
           outputName: single ? 'prompt' : `prompt-${i + 1}`,
+          // H3 only, and not when the ratio comes from a first/last frame image
+          ...(target === 'minimax_h3' ? resolutionFields(
+            frameMode === 'ref' || !images.length
+              ? presetById(h3RatioId, t.resolutions) || t.resolutions[0] : null,
+            comfyCfg.megapixels) : {}),
           references,
+          // the bridge's PEClipVideo node reads this
+          ...(videoFile ? { video: { file: videoFile } } : {}),
           loras: loraManifestEntries(loras, unionLoraIds, loraStrengthOverrides),
           refMods: refModManifestEntries(refMods, activeRefModIds),
           // Voice samples in refAudios order — what the bridge's PEClipAudio nodes read
@@ -848,10 +901,11 @@ export default function App() {
           })),
         }))
       if (clips.length) {
+        if (perClip) clips.forEach((c, k) => Object.assign(c, perClip[k]))
         const manifest = { title: titleSlug(scene) || target, target, type: t.type, clips }
         // MiniMax H3: also ship the clip as a one-segment MiniMax H3 Director timeline, so
         // Load Film can fill the Director node (nothing is run). See src/directorExport.js.
-        if (target === 'minimax_h3') {
+        if (target === 'minimax_h3' && !perClip) {
           const audios = imgs.refAudios || []
           const voiceFiles = audios.map((a, i) => `voice-reference-${i + 1}.${(a.fileName && a.fileName.includes('.') ? a.fileName.split('.').pop() : imgExt(a.mediaType)).toLowerCase()}`)
           const built = buildSingleDirectorTimeline({
@@ -868,6 +922,7 @@ export default function App() {
             preserveMarker: (id) => (MINIMAX_H3_PRESERVE_OPTIONS.find(p => p.id === id) || MINIMAX_H3_PRESERVE_OPTIONS[1]).marker,
           })
           if (frameMode !== 'ref' && images.length) built.warnings.push('First/last-frame images are not exported to the Director — add them on its timeline.')
+          if (videoFile) built.warnings.push('The reference video is not exported to the Director — add it on its timeline.')
           zip.file('director/timeline.json', JSON.stringify(built.timeline))
           const res = MINIMAX_H3_RESOLUTIONS.find(r => r.id === h3RatioId) || MINIMAX_H3_RESOLUTIONS[0]
           manifest.director = { file: 'director/timeline.json', fps: built.fps, totalFrames: built.totalFrames, totalSeconds: built.totalSeconds, width: res.w, height: res.h, warnings: built.warnings }
@@ -876,11 +931,16 @@ export default function App() {
       }
     }
     const blob = await zip.generateAsync({ type: 'blob' })
+    const title = titleSlug(scene)
+    return { blob, name: `${title ? title + '-' : ''}${t.type}-${modelSlug(target)}${filenameSuffix}-${exportTimestamp()}.zip` }
+  }
+
+  const downloadExportZip = async (variantResults, filenameSuffix) => {
+    const { blob, name } = await buildExportZip(variantResults, filenameSuffix)
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    const title = titleSlug(scene)
-    a.download = `${title ? title + '-' : ''}${t.type}-${modelSlug(target)}${filenameSuffix}-${exportTimestamp()}.zip`
+    a.download = name
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -894,10 +954,10 @@ export default function App() {
     const successful = results.filter(r => r.text)
     if (successful.length > 1) {
       for (let i = 0; i < results.length; i++) {
-        if (results[i].text) await buildExportZip([results[i]], `-variant-${i + 1}`)
+        if (results[i].text) await downloadExportZip([results[i]], `-variant-${i + 1}`)
       }
     } else {
-      await buildExportZip(results, '')
+      await downloadExportZip(results, '')
     }
   }
 
@@ -920,24 +980,51 @@ export default function App() {
     }
   }
 
-  // Pushes one generated prompt to the Prompt Enhancer Bridge node pack in ComfyUI,
-  // uploading the current image(s) first so the shot can name them by their input/
-  // filename. A workflow wired to the bridge nodes then picks it all up on the next run.
-  const sendShotToComfy = async (idx) => {
+  // Sends this result (with the current inputs, without renders) to the open ComfyUI tab,
+  // which fills its loaded workflow and queues it — the export ZIP without the file.
+  const refKeys = () => imgs.refImages.map(im => im.hash || imageHash(im.base64)).join(',')
+
+  // A film send: the same prompt as `takeCount` takes with their own seeds.
+  const sendFilmTakes = async (idx) => {
+    const i = filmApi.index
+    const blocker = sendBlocker(film, i)
+    if (blocker) throw new Error(blocker)
+    // one resolution for the whole film: a chain cannot change size
+    const format = film.format || { ratioId: h3RatioId, megapixels: comfyCfg.megapixels, refs: refKeys() }
+    const takes = Array.from({ length: takeCount }, () => {
+      const id = Math.random().toString(36).slice(2, 7)
+      return { id, outputName: takeOutputName(film, i, id), seed: Math.floor(Math.random() * 2 ** 32) }
+    })
+    const result = { ...results[idx], images: [], video: null }
+    const { blob } = await buildExportZip(takes.map(() => result), '', takes.map((tk, k) => ({
+      sceneTitle: `Clip ${i + 1} · take ${k + 1}`,
+      outputName: tk.outputName,
+      durationSec: film.clips[i].seconds,
+      chain: takeChain(film, i, tk.seed),
+      ...resolutionFields(presetById(format.ratioId, t.resolutions) || t.resolutions[0], format.megapixels),
+    })))
+    const { runId } = await sendFilm(blob, comfyCfg.url)
+    filmApi.setFilm(f => ({
+      ...f,
+      format,
+      title: f.title || titleSlug(scene) || '',
+      clips: f.clips.map((c, k) => k !== i ? c : {
+        ...c, prompt: result.text, historyId: lastSavedEntryIdRef.current,
+        takes: [...c.takes, ...takes.map(tk => ({ ...tk, runId, prompt: result.text, video: null, latent: null, error: '' }))],
+      }),
+    }))
+    filmApi.remember(film.id)
+  }
+
+  const sendResultToComfy = async (idx) => {
     if (!results[idx]?.text) return
     setComfySendStatus({ state: 'sending', idx })
     try {
-      const images = { first: '', mid: '', last: '', ref: [] }
-      for (const img of currentImages()) {
-        // Prefer the name ComfyUI reports back — it, not ours, is what landed in input/.
-        const name = await uploadComfyImage(img.base64, img.name, 'image/jpeg', comfyCfg.url) || img.name
-        if (img.role === 'ref') images.ref.push(name)
-        else images[img.role] = name
+      if (film) await sendFilmTakes(idx)
+      else {
+        const { blob } = await buildExportZip([{ ...results[idx], images: [], video: null }], '')
+        await sendFilm(blob, comfyCfg.url)
       }
-      await sendComfyShot(
-        { positive: results[idx].text, negative, target, duration, frameMode, images },
-        comfyCfg.url, comfyCfg.slot,
-      )
       setComfySendStatus({ state: 'done', idx })
       setTimeout(() => setComfySendStatus(prev =>
         prev.state === 'done' && prev.idx === idx ? { state: 'idle', idx: null } : prev), 2500)
@@ -1384,6 +1471,7 @@ export default function App() {
   // description yet under its role. Frame-mode (LTX) captions are never stored
   // per image, so those always need it.
   const needsVisionCall = () => {
+    if (activeVideo && !knownVideoDescription(imageMeta, imageHash(activeVideo.base64))) return true
     const undescribed = (im, roleId) => !knownRefCaption(im, imageMeta, roleId, im.hash || imageHash(im.base64))
     if (frameMode === 'ref') {
       const rid = (im) => (MINIMAX_H3_REF_ROLES.find(r => r.id === im.role) || MINIMAX_H3_REF_ROLES[0]).id
@@ -1399,7 +1487,7 @@ export default function App() {
     const s = src || {
       frameMode, scene,
       refImages: imgs.refImages, firstImg: imgs.firstImg, midImg: imgs.midImg,
-      lastImg: imgs.lastImg, refAudios: imgs.refAudios,
+      lastImg: imgs.lastImg, refAudios: imgs.refAudios, refVideo: activeVideo,
       targetType: t.type, visionPromptSingle: t.visionPrompt, visionModel: effectiveVision,
     }
     const model = s.visionModel || effectiveVision
@@ -1476,7 +1564,27 @@ export default function App() {
       // it so the writer isn't left guessing which subject it belongs to.
       // RefMod-bound voices are emitted by runWriter next to the RefMod lines.
       const audioBlock = buildAudioBlock(s.refAudios, { refs, roleLabel, only: 'rest' })
-      const text = audioBlock ? `${imageBlock}\n\n${audioBlock}` : imageBlock
+      // The reference video: one call over sampled frames (cached like any caption).
+      let videoBlock = ''
+      if (s.refVideo) {
+        // The saved full description is used as-is; only the wanted sections go on.
+        const hash = imageHash(s.refVideo.base64)
+        let described = knownVideoDescription(imageMeta, hash)
+        if (described) stats.reused = (stats.reused || 0) + 1
+        else {
+          // Not cachedVision: the saved record is the memory, and "Describe again"
+          // must really ask again.
+          const frames = await sampleRefVideoFrames(s.refVideo)
+          described = (await callOllama(model, refVideoVisionContent(s.refVideo, frames), VISION_PROMPT_REF_VIDEO, cfg, 0.3)).text
+          stats.fresh++
+          // Not if one was typed and saved while the model was working.
+          if (!knownVideoDescription(imageMetaRef.current, hash)) saveVideoDescription(hash, described).catch(() => {})
+        }
+        const wanted = selectSections(described, s.refVideo)
+        if (!wanted) throw new Error(REF_VIDEO_UNSPLIT_MESSAGE)
+        videoBlock = buildRefVideoBlock(s.refVideo, wanted)
+      }
+      const text = [imageBlock, videoBlock, audioBlock].filter(Boolean).join('\n\n')
       return { text, stats: condensed ? { ...stats, condensed: true } : stats }
     }
     let system, content
@@ -1574,6 +1682,7 @@ export default function App() {
     frameMode: h.frameMode,
     refImages: Array.isArray(h.refImages) ? h.refImages : null,
     firstImg: h.firstImg, midImg: h.midImg, lastImg: h.lastImg, refAudios: refAudiosFromSnap(h.refAudio),
+    refVideo: refVideoFromSnap(h.refVideo),
     scene: h.scene || '',
     targetType: TARGETS[h.target]?.type,
     visionPromptSingle: TARGETS[h.target]?.visionPrompt,
@@ -1584,6 +1693,7 @@ export default function App() {
   // bytes (restore/startAdapt fetch the inline entry to get those).
   const entryHasStoredImages = (h) =>
     (Array.isArray(h.refImages) && h.refImages.some(im => im && (im.url || im.blobRef || im.base64))) ||
+    !!(h.refVideo && (h.refVideo.url || h.refVideo.blobRef || h.refVideo.base64)) ||
     [h.firstImg, h.midImg, h.lastImg].some(im => im && typeof im === 'object' && (im.url || im.blobRef || im.base64))
 
   // `opts.autoRun` is set by the history card's "→ Text2Video" shortcut — it
@@ -1663,7 +1773,9 @@ export default function App() {
     setGlobalError(''); setCopied(null); setCaption(''); setSavedCaption(''); setVisionStats(null); setAdaptSourceOverride(null); admin.setPending(false)
 
     const stylePart = buildStylePart({
-      style, creativity, targetType: t.type, showDialogue: show.dialogue, dialogue, delivery, negative,
+      style, creativity, targetType: t.type, showDialogue: show.dialogue, negative,
+      // a later film clip must not speak the typed line again
+      ...(film && filmApi.index > 0 ? { dialogue: '', delivery: '' } : { dialogue, delivery }),
       spokenLang: show.spokenLang ? spokenLangId : null,
       loras: activeLoras, refMods: activeRefMods, refModLabels: refModVirtual, targetId: target,
     })
@@ -1743,6 +1855,37 @@ export default function App() {
     craftRules: target === 'minimax_h3' ? cfg.craftRules !== false : undefined,
   })
 
+  // What a kept take actually shows, for writing the next film clip.
+  describeClipRef.current = async (video) => {
+    if (!effectiveVision) throw new Error('no vision model selected')
+    const frames = await sampleRefVideoFrames(video, seenFrameTimes)
+    const content = frames.flatMap(f => [
+      { type: 'text', text: `Frame at ${f.t}s:` },
+      { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: f.base64 } },
+    ])
+    // not cached: six frames make a cache key too long for the sidecar, and "Look again" should look again
+    const { text } = await callOllama(effectiveVision, content, VISION_PROMPT_FILM_END, cfg, 0.3)
+    unloadAfterRun(cfg)
+    if (text.length < 400 && /^\s*(i'?m sorry|i am sorry|i can'?t|i cannot|i won'?t)/i.test(text)) throw new Error('the vision model refused')
+    return text.trim()
+  }
+
+  const nextFilmClip = (continues) => { filmApi.next(continues); setResults([]); setCaption(''); setSavedCaption('') }
+  // Opening a film also restores the settings and references its last clip was written with.
+  const openFilm = (id) => {
+    const f = filmApi.films.find(x => x.id === id)
+    const entry = history.find(h => h.id === [...(f?.clips || [])].reverse().find(c => c.historyId)?.historyId)
+    filmApi.open(id)
+    if (entry) restore(entry)
+  }
+  // The result box follows the selected clip, so → ComfyUI never sends another clip's prompt.
+  const selectFilmClip = (i) => {
+    filmApi.select(i)
+    const text = film.clips[i].prompt
+    setResults(text ? [{ label: `clip ${i + 1}`, text, saved: text, usage: null, loading: false, error: '', h3Mode: h3ModeFor(frameMode, !!imgs.firstImg) }] : [])
+  }
+  const startFilm = () => { filmApi.start(generateId()); setResults([]); setCaption(''); setSavedCaption('') }
+
   const runWriter = async (frameDescription, stylePart, lengthPart, hasImg, opts = null) => {
     // Active RefMods are virtual Ref2VA references ("RefMod <Subject 1>" lines, no
     // image / no <Picture n>): appended to the reference block so the writer defines
@@ -1759,11 +1902,16 @@ export default function App() {
     const wb = tcaps.structured && show.dialogue && !dialogue.trim() && sceneRequestsSpeech(scene)
       ? wordBudget(syllableBudget(duration, '', show.spokenLang ? spokenLangId : null)) : null
     const speechBudget = wb ? `\n\nSpeech budget: about ${wb[0]}–${wb[1]} spoken words fit this clip (rule 6c) — put them all in one shot.` : ''
+    // a queued run is its own job, never part of the open film
+    const filmClip = opts?.queue ? null : film?.clips[filmApi.index]
     const userText = buildWriterUserText({
-      target, targetType: t.type, frameMode, scene, duration,
+      target, targetType: t.type, frameMode,
+      scene: filmClip && filmApi.index > 0 ? (filmClip.direction.trim() || 'Continue the film (see the block about it below).') : scene,
+      duration: filmClip ? `${clipPlan(filmClip).lengthSec} seconds` : duration,
       frameDescription: writerFrameDescription, hasImg, refModsOnly: !!refModLines && !frameDescription,
-      ratio: selectedRatio, soundscape, music,
-      stylePart: stylePart + speechBudget, lengthPart,
+      // an open film keeps the shape it was first rendered in
+      ratio: (filmClip && film.format && selectedRatio && presetById(film.format.ratioId, t.resolutions)) || selectedRatio, soundscape, music,
+      stylePart: stylePart + speechBudget + (filmClip ? `\n\n${filmMessageBlock(film, filmApi.index)}` : ''), lengthPart,
       // Derived from the same list captionImages() described — so a lone
       // reference with no primary card still carries its role.
       refRole: t.type === 'image' && hasImg ? imageRoleOf(stillImageRefs(workspace)[0]) : null,
@@ -1784,7 +1932,7 @@ export default function App() {
       return { ok: false, error: 'paused for admin review' }
     }
 
-    return runWriterCall({ user: userText, system: systemPromptFor(t, frameMode, cfg.craftRules !== false, effectiveWriter), snapshot, h3Mode })
+    return runWriterCall({ user: userText, system: systemPromptFor(t, frameMode, cfg.craftRules !== false, effectiveWriter) + (opts?.queue && film ? videoAddendum.replace(H3_CHAIN_ADDENDUM, '') : videoAddendum), snapshot, h3Mode })
   }
 
   // Assigns enhanceRef every render (like resultsRef.current = results above),
@@ -1806,7 +1954,7 @@ export default function App() {
       const { text: raw } = await callOllama(
         effectiveWriter,
         buildRefineUserText({ currentPrompt: r.text, instruction, scene, caption, h3Mode: r.h3Mode, targetLabel: t.label }),
-        systemPromptFor(t, frameMode, cfg.craftRules !== false, effectiveWriter) + REFINE_SYSTEM_ADDENDUM,
+        systemPromptFor(t, frameMode, cfg.craftRules !== false, effectiveWriter) + videoAddendum + REFINE_SYSTEM_ADDENDUM,
         cfg, cfg.temperature)
       const text = repairWriterOutput(raw, r.h3Mode)
       if (!text.trim()) throw new Error('The model returned an empty prompt.')
@@ -1912,6 +2060,12 @@ export default function App() {
         : 'e.g. A woman walks through a rainy night market in Tokyo, stops at a noodle stall'
 
   const selectedRatio = tcaps.ratioPicker ? (presetById(h3RatioId, t.resolutions) || t.resolutions[0]) : null
+  const ratioPickerShown = frameMode === 'ref' || (frameMode === 'single' && !imgs.firstImg)
+  const megapixelsPicker = (
+    <MegapixelsPicker
+      value={comfyCfg.megapixels} onChange={v => setComfyCfg({ ...comfyCfg, megapixels: v })}
+      preset={ratioPickerShown ? selectedRatio : null} />
+  )
   const ratioPicker = tcaps.ratioPicker ? (
     <div style={{ marginBottom: 14 }}>
       <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
@@ -1919,14 +2073,10 @@ export default function App() {
       </label>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         {t.resolutions.map(p => (
-          <button key={p.id} onClick={() => setH3RatioId(p.id)} title={p.note} style={btn(h3RatioId === p.id)}>{p.label}</button>
+          <button key={p.id} onClick={() => setH3RatioId(p.id)} title={p.note} style={btn(selectedRatio.id === p.id)}>{aspectParts(p).token}</button>
         ))}
       </div>
-      {!h3RatioId && (
-        <p style={{ fontSize: 13, color: 'var(--pe-warn)', margin: '4px 0 0', lineHeight: 1.5 }}>
-          No ratio picked — defaulting to {selectedRatio.label}.
-        </p>
-      )}
+      {megapixelsPicker}
     </div>
   ) : null
 
@@ -2178,7 +2328,8 @@ export default function App() {
       ) : frameMode === 'ref' ? (
         <>
           {ratioPicker}
-          <MinimaxRefPanel images={imgs.refImages} onChange={imgs.setRefImages} audios={imgs.refAudios} onAudiosChange={imgs.setRefAudios} loras={loras} activeLoraIds={activeLoraIds} manualMode={manualUI} duration={duration}
+          <MinimaxRefPanel images={imgs.refImages} onChange={imgs.setRefImages} audios={imgs.refAudios} onAudiosChange={imgs.setRefAudios} video={imgs.refVideo} onVideoChange={imgs.setRefVideo}
+            videoLibraryProps={videoLibraryProps} loras={loras} activeLoraIds={activeLoraIds} manualMode={manualUI} duration={duration}
             voiceLibrary={voiceLibrary} onAddVoiceLibraryFiles={addVoiceLibraryFiles} onRemoveVoiceLibraryItem={removeVoiceLibraryItem}
             onRenameVoiceLibraryCharacter={renameVoiceLibraryCharacter} onSaveAudioToVoiceLibrary={saveAudioToVoiceLibrary}
             refModSubjects={refModVirtual.filter(l => l.tag === 'Subject').map(l => ({ key: refModVoiceKey(l.refMod.id), label: l.label, name: l.refMod.name }))} />
@@ -2380,7 +2531,10 @@ export default function App() {
           only — a reference image's role, LoRA and voice all belong together,
           before the scene text (see MinimaxRefPanel.jsx). Every other target
           keeps this at its original position further down, unchanged. */}
-      {target === 'minimax_h3' && <>{frameModePicker}{imageInputBlock}</>}
+      {target === 'minimax_h3' && <>{frameModePicker}{imageInputBlock}
+        {/* an input image sets the ratio: no ratio buttons, megapixels still apply */}
+        {!ratioPickerShown && megapixelsPicker}
+      </>}
 
       {/* Style — an instruction to the writer LLM, nothing left to instruct in Manual mode */}
       {!manualUI && (
@@ -2630,19 +2784,13 @@ export default function App() {
           H3 renders the same two blocks near the top instead, see below. */}
       {target !== 'minimax_h3' && <>{frameModePicker}{imageInputBlock}</>}
 
-      {/* ComfyUI handoff: input-folder copy, plus the slot the per-result send targets */}
+      {/* ComfyUI handoff: server URL (also used by the per-result send) and input-folder copy */}
       {((showImage && currentImages().length > 0) || results.some(r => r.text)) && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>
           <input
             value={comfyCfg.url} onChange={e => setComfyCfg({ ...comfyCfg, url: e.target.value })}
             placeholder="http://127.0.0.1:8188" spellCheck={false}
             style={{ flex: '0 1 220px', boxSizing: 'border-box', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 7, padding: '6px 10px', color: 'var(--pe-ink)', fontSize: 13.5, outline: 'none' }}
-          />
-          <input
-            value={comfyCfg.slot} onChange={e => setComfyCfg({ ...comfyCfg, slot: e.target.value })}
-            placeholder="slot" spellCheck={false}
-            title="Named slot on the Prompt Enhancer Bridge nodes. Match this to the 'slot' widget on the node in your workflow."
-            style={{ flex: '0 1 110px', boxSizing: 'border-box', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 7, padding: '6px 10px', color: 'var(--pe-ink)', fontSize: 13.5, outline: 'none' }}
           />
           {showImage && currentImages().length > 0 && <button
             onClick={copyImagesToComfy} disabled={comfyCopyStatus.state === 'sending'}
@@ -2679,7 +2827,7 @@ export default function App() {
             <div style={{ marginTop: 12 }}>
               <textarea value={admin.system} onChange={e => admin.setSystem(e.target.value)} rows={12}
                 style={{ width: '100%', boxSizing: 'border-box', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '10px 12px', color: 'var(--pe-ink-2)', fontSize: 13.5, fontFamily: 'monospace', resize: 'vertical', outline: 'none', lineHeight: 1.5 }} />
-              <button onClick={() => admin.setSystem(systemPromptFor(t, frameMode, cfg.craftRules !== false, effectiveWriter))} style={{ marginTop: 6, fontSize: 13, color: 'var(--pe-ink-3)', background: 'none', border: '1px solid var(--pe-line)', borderRadius: 5, padding: '3px 10px', cursor: 'pointer' }}>Reset to default</button>
+              <button onClick={() => admin.setSystem(systemPromptFor(t, frameMode, cfg.craftRules !== false, effectiveWriter) + videoAddendum)} style={{ marginTop: 6, fontSize: 13, color: 'var(--pe-ink-3)', background: 'none', border: '1px solid var(--pe-line)', borderRadius: 5, padding: '3px 10px', cursor: 'pointer' }}>Reset to default</button>
             </div>
           )}
         </div>
@@ -2762,6 +2910,13 @@ export default function App() {
             )}
           </div>
         </details>
+      )}
+
+      {filmAllowed && (
+        <FilmPanel api={filmApi} comfyUrl={comfyCfg.url} takeCount={takeCount} onTakeCount={setTakeCount}
+          onWrite={() => enhance()} writing={visionBusy || results.some(r => r.loading)}
+          onNext={nextFilmClip} onStart={startFilm} onOpen={openFilm} onSelect={selectFilmClip}
+          refsChanged={!!film?.format && film.format.refs !== refKeys()} />
       )}
 
       {/* Results */}
@@ -2860,6 +3015,9 @@ export default function App() {
               </button>
             </div>
           )}
+          {comfySendStatus.state === 'error' && (
+            <div style={{ fontSize: 13, color: 'var(--pe-danger)', textAlign: 'right' }}>→ ComfyUI: {comfySendStatus.error}</div>
+          )}
           {results.map((r, i) => (
             <div key={i}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
@@ -2867,12 +3025,12 @@ export default function App() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   {r.usage && <span style={{ fontSize: 13, color: 'var(--pe-ink-3)' }}>in {r.usage.input_tokens} · out {r.usage.output_tokens} tokens</span>}
                   {r.text && <button onClick={() => copy(i)} style={{ padding: '5px 12px', borderRadius: 6, border: '1px solid var(--pe-line)', background: copied === i ? 'var(--pe-ok-bg)' : 'var(--pe-surface)', color: copied === i ? 'var(--pe-ok)' : 'var(--pe-ink-3)', fontSize: 13, cursor: 'pointer' }}>{copied === i ? '✓ Copied' : 'Copy'}</button>}
-                  {r.text && (() => {
+                  {r.text && (t.type === 'image' || t.type === 'video') && (() => {
                     const sent = comfySendStatus.idx === i ? comfySendStatus.state : 'idle'
                     return (
                       <button
-                        onClick={() => sendShotToComfy(i)} disabled={comfySendStatus.state === 'sending'}
-                        title={sent === 'error' ? comfySendStatus.error : `Uploads the current image(s), then pushes this prompt to ComfyUI slot "${comfyCfg.slot || 'default'}" for the Prompt Enhancer Bridge nodes to read.`}
+                        onClick={() => sendResultToComfy(i)} disabled={comfySendStatus.state === 'sending'}
+                        title={sent === 'error' ? comfySendStatus.error : 'Sends this prompt and its references to your open ComfyUI tab, which fills the loaded workflow and queues it.'}
                         style={{
                           padding: '5px 12px', borderRadius: 6, border: '1px solid var(--pe-line)',
                           background: sent === 'done' ? 'var(--pe-ok-bg)' : sent === 'error' ? 'var(--pe-danger-bg)' : 'var(--pe-surface)',
@@ -2880,7 +3038,7 @@ export default function App() {
                           fontSize: 13, cursor: comfySendStatus.state === 'sending' ? 'wait' : 'pointer',
                         }}
                       >
-                        {sent === 'sending' ? 'Sending…' : sent === 'done' ? '✓ Sent' : sent === 'error' ? '✕ Failed' : '→ ComfyUI'}
+                        {sent === 'sending' ? 'Sending…' : sent === 'done' ? '✓ Sent to ComfyUI' : sent === 'error' ? '✕ Failed' : '→ ComfyUI'}
                       </button>
                     )
                   })()}
@@ -2936,7 +3094,7 @@ export default function App() {
                   onFocus={e => e.target.style.borderColor = 'var(--pe-accent)'} onBlur={e => e.target.style.borderColor = 'var(--pe-line)'} />
               )})()}
               {target === 'minimax_h3' && r.text && !r.loading && !r.error && (
-                <H3SyntaxBadge text={r.text} mode={r.h3Mode} refImages={[...imgs.refImages, ...refModVirtual.filter(l => l.tag === 'Subject').map(l => ({ role: l.role }))]}
+                <H3SyntaxBadge text={r.text} mode={r.h3Mode} refVideo={!!activeVideo} refImages={[...imgs.refImages, ...refModVirtual.filter(l => l.tag === 'Subject').map(l => ({ role: l.role }))]}
                   anchors={(imgs.refImages || []).map((im, i) => ({ pictureN: i + 1, atSeconds: im.atSeconds })).filter(a => a.atSeconds != null)} />
               )}
               {r.text && !r.loading && !r.error && (

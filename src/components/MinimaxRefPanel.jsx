@@ -6,6 +6,7 @@ import { bindableLoras, LORA_KINDS } from '../loras'
 import { numberSubjects } from '../manualH3'
 import { hasDragImage, takeDragImage, resolveDragImage } from '../imageDrag'
 import VoiceLibraryGallery from './VoiceLibraryGallery'
+import RefVideoBlock from './RefVideoBlock'
 
 const MAX_IMAGES = 6
 const MAX_DIM = 1536
@@ -173,6 +174,7 @@ function MinimaxRefPanel({
   images, onChange, audios, onAudiosChange, loras = [], activeLoraIds = [], manualMode = false, duration,
   voiceLibrary = [], onAddVoiceLibraryFiles = null, onRemoveVoiceLibraryItem = null,
   onRenameVoiceLibraryCharacter = null, onSaveAudioToVoiceLibrary = null,
+  video = null, onVideoChange = null, videoLibraryProps = null,
   refModSubjects = [], // [{ key: 'refmod:<id>', label: '<Subject 1>', name }] — RefMod subjects a voice can bind to
 }) {
   const fileInputRef = useRef(null)
@@ -410,6 +412,8 @@ function MinimaxRefPanel({
           ))}
         </div>
       )}
+
+      {onVideoChange && <RefVideoBlock video={video} onChange={onVideoChange} manualMode={manualMode} library={videoLibraryProps} />}
 
       <label style={{ ...lbl, marginTop: 16 }}>
         Voice-Timbre Reference{audios.length > 1 ? 's' : ''} <span style={{ color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0 }}>(optional — up to {MAX_AUDIOS}, one per speaking subject; a few seconds of speech each, guides mouth/breath rhythm, not the final audio)</span>

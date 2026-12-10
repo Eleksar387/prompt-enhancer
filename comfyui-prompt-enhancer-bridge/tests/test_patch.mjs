@@ -1,7 +1,7 @@
 // Offline test for web/patch.js — no ComfyUI, no browser. Run with:
 //   node comfyui-prompt-enhancer-bridge/tests/test_patch.mjs
 import assert from "node:assert/strict";
-import { countImageSlots, countGuideSlots, hasPromptNode, hasDurationNode, countLoraSlots, countRefModSlots, patchForClip, patchWorkflowForClip, findDirectorNode, directorWidgetValues } from "../web/patch.js";
+import { countImageSlots, countGuideSlots, hasPromptNode, hasDurationNode, countLoraSlots, countRefModSlots, patchForClip, patchWorkflowForClip, findDirectorNode, directorWidgetValues, patchStockForClip, framesForSeconds } from "../web/patch.js";
 
 // A minimal stand-in for what app.graphToPrompt().output looks like for a
 // template with one PEClipPrompt, three PEClipImage slots (0,1,2), two
@@ -116,7 +116,6 @@ test("patchForClip leaves EVERY filename_prefix node untouched when there's more
   assert.equal(patched["7"].inputs.filename_prefix, "keep-b");
 });
 
-console.log(`\n${n} passed`);
 
 test("findDirectorNode matches by node type only", () => {
   assert.equal(findDirectorNode([{ type: "KSampler" }, { type: "MiniMaxH3DirectorCS", id: 5 }]).id, 5);
@@ -251,3 +250,151 @@ test("patchWorkflowForClip skips a node whose widgets_values length doesn't matc
   const patchedWorkflow = patchWorkflowForClip(workflow, promptOutput);
   assert.deepEqual(patchedWorkflow.nodes[0].widgets_values, ["", "unexpected-extra"]);
 });
+
+// --- stock-node path (no PEClip* nodes), modelled on a Motion Context chain workflow ---
+const stockTemplate = {
+  "675": { class_type: "MiniMaxH3MotionContextLoadLatent", inputs: { latent_path: "h3_context", clip_index: 0, folder: "output" } },
+  "684": { class_type: "MiniMaxH3MotionContextSaveLatent", inputs: { filename_prefix: "h3_context/clip", clip_index: 1, latent: ["963", 1], prompt: ["698", 0] } },
+  "698": { class_type: "PrimitiveStringMultiline", inputs: { value: "old prompt" } },
+  "700": { class_type: "easy int", inputs: { value: 192 } },
+  "702": { class_type: "LoadImage", inputs: { image: "template.jpg" } },
+  "842": { class_type: "SaveVideo", inputs: { filename_prefix: "video/ComfyUI", video: ["963", 0] } },
+  "873": { class_type: "MiniMaxH3MotionContext", inputs: { context_length: "22", geiru_drop: ["932", 0] } },
+  "932": { class_type: "PrimitiveBoolean", inputs: { value: true } },
+  "900": { class_type: "LoraLoaderModelOnly", inputs: { model: ["703", 0], lora_name: "MinimaxH3\\turbo.safetensors", strength_model: 1 } },
+  "966": { class_type: "ComfySwitchNode", inputs: { on_false: ["703", 0], on_true: ["900", 0], switch: true } },
+  "968": { class_type: "MiniMaxH3SigmaShift", inputs: { model: ["966", 0] } },
+  "963": { class_type: "MiniMaxH3ReferenceToVideo", inputs: { prompt: ["698", 0], length: ["700", 0], "ref_images.ref_image_0": ["702", 0], "ref_videos.ref_video_0": ["971", 0] } },
+  "1086": { class_type: "MiniMaxH3RefModsLoader", inputs: { mod_1: "leftover", strength_1: 1 } },
+};
+const stockClip = {
+  outputName: "film-clip-02", promptText: "new prompt", durationSec: 8,
+  references: [{ file: "references/a.jpg" }, { file: "references/b.jpg" }],
+  voices: [{ file: "voices/v.mp3" }],
+  loras: [{ file: "char", strength: 0.7 }, { file: "turbo", strength: 1 }],
+};
+const stockCtx = { runId: "run1", clipIndex: 1, loraNames: ["MinimaxH3\\char.safetensors", "MinimaxH3\\turbo.safetensors"], refModNames: [] };
+
+test("patchStockForClip fills a workflow with no PEClip nodes and leaves the template untouched", () => {
+  const before = JSON.stringify(stockTemplate);
+  const { prompt, critical, blockers, chain } = patchStockForClip(stockTemplate, stockClip, stockCtx);
+  assert.deepEqual([critical, blockers, chain], [[], [], true]);
+  const gen = prompt["963"].inputs;
+  assert.equal(prompt["698"].inputs.value, "new prompt");
+  assert.equal(prompt["700"].inputs.value, 192);
+  assert.deepEqual(gen.prompt, ["698", 0]);
+  assert.equal(prompt[gen["ref_images.ref_image_1"][0]].inputs.image, "prompt_enhancer_runs/run1/references/b.jpg");
+  assert.equal(prompt[gen["ref_audios.ref_audio_0"][0]].class_type, "LoadAudio");
+  assert.equal("ref_videos.ref_video_0" in gen, false);
+  // the new LoRA sits in front of sigma shift; the already-active turbo one is not doubled
+  assert.deepEqual(prompt["968"].inputs.model, ["pe_lora_0", 0]);
+  assert.deepEqual(prompt.pe_lora_0.inputs.model, ["966", 0]);
+  assert.equal(prompt.pe_lora_1, undefined);
+  assert.equal(prompt["1086"].inputs.mod_1, "(none)");
+  assert.equal(prompt["842"].inputs.filename_prefix, "video/film-clip-02");
+  assert.deepEqual([prompt["675"].inputs.latent_path, prompt["675"].inputs.clip_index], ["h3_context_pe/run1", 1]);
+  assert.deepEqual([prompt["684"].inputs.filename_prefix, prompt["684"].inputs.clip_index], ["h3_context_pe/run1/clip", 2]);
+  assert.deepEqual(prompt["684"].inputs.prompt, ["698", 0]);
+  for (const node of Object.values(prompt))
+    for (const v of Object.values(node.inputs))
+      if (Array.isArray(v) && String(v[0]).startsWith("pe_")) assert.ok(prompt[v[0]], `dangling link ${v[0]}`);
+  assert.equal(JSON.stringify(stockTemplate), before);
+});
+
+test("patchStockForClip reports what it cannot apply", () => {
+  const clip = { ...stockClip, guides: [{}], loras: [{ file: "nope", strength: 1 }], refMods: [{ file: "ghost", strength: 1 }], video: { file: "v.mp4", absPath: "/v.mp4" } };
+  assert.equal(patchStockForClip(stockTemplate, clip, stockCtx).critical.length, 4);
+  assert.equal(patchStockForClip({}, stockClip, stockCtx).blockers.length, 1);
+  const twoLoads = { ...stockTemplate, "999": stockTemplate["675"] };
+  assert.equal(patchStockForClip(twoLoads, stockClip, stockCtx).blockers.length, 1);
+});
+
+test("patchStockForClip warns about first/last frames on a reference-to-video node", () => {
+  const frames = { ...stockClip, loras: [], frameMode: "firstlast" };
+  assert.equal(patchStockForClip(stockTemplate, frames, stockCtx).critical.length, 1);
+  assert.equal(patchStockForClip(stockTemplate, { ...frames, frameMode: "ref" }, stockCtx).critical.length, 0);
+});
+
+test("patchStockForClip sets aspect ratio and megapixels on the Resolution Selector", () => {
+  const template = JSON.parse(JSON.stringify(stockTemplate));
+  template["961"] = { class_type: "ResolutionSelector", inputs: { aspect_ratio: "1:1 (Square)", megapixels: 0.56, multiple: 32 } };
+  Object.assign(template["963"].inputs, { width: ["961", 0], height: ["961", 1] });
+  const run = (extra, t = template) => patchStockForClip(t, { ...stockClip, loras: [], ...extra }, stockCtx);
+  const both = run({ aspectRatio: "9:16", megapixels: 1 });
+  assert.deepEqual(both.prompt["961"].inputs, { aspect_ratio: "9:16 (Portrait Widescreen)", megapixels: 1, multiple: 32 });
+  assert.deepEqual(both.critical, []);
+  assert.equal(run({ aspectRatio: "16:9" }).prompt["961"].inputs.megapixels, 0.56);
+  assert.deepEqual(run({}).prompt["961"].inputs, template["961"].inputs);
+  assert.equal(run({ aspectRatio: "5:4" }).critical.length, 1);
+  // no selector: noted, never blocking
+  const none = run({ aspectRatio: "16:9", megapixels: 1 }, stockTemplate);
+  assert.deepEqual(none.critical, []);
+  assert.ok(none.changes.some((c) => c.includes("not applied")));
+});
+
+test("patchStockForClip: takes of a film clip save apart, load the chosen predecessor and get their seed", () => {
+  const template = JSON.parse(JSON.stringify(stockTemplate));
+  template["743"] = { class_type: "RandomNoise", inputs: { noise_seed: 42 } };
+  template["921"] = { class_type: "MiniMaxH3ChainUpscale", inputs: { latent_path: ["684", 0], clip_index: 1, follow_save_latent: false, make_movie: false } };
+  const from = "h3_context_pe/film-ab1/scene-1/clip_00001.safetensors";
+  const chain = { continues: true, lengthFrames: 192, contextFrames: 22, dropFrames: 17, index: 2, seed: 99, from };
+  const run = (extra, i, t = template) => patchStockForClip(t, { ...stockClip, loras: [], chain: { ...chain, ...extra } }, { ...stockCtx, clipIndex: i });
+  for (const i of [0, 2]) {
+    const { prompt, critical, blockers } = run({}, i);
+    assert.deepEqual([critical, blockers], [[], []]);
+    assert.deepEqual([prompt["684"].inputs.filename_prefix, prompt["684"].inputs.clip_index], [`h3_context_pe/run1/t${i + 1}/clip`, 2]);
+    assert.deepEqual([prompt["675"].inputs.latent_path, prompt["675"].inputs.clip_index], [from, 1]);
+    assert.equal(prompt["743"].inputs.noise_seed, 99);
+  }
+  // first clip of a scene: loads nothing
+  const first = run({ continues: false, index: 1, from: undefined }, 0);
+  assert.equal(first.prompt["675"].inputs.clip_index, 0);
+  assert.equal(first.prompt["684"].inputs.clip_index, 1);
+  assert.equal(run({ from: "../other.safetensors" }, 0).blockers.length, 1);
+  assert.equal(run({}, 0, stockTemplate).critical.length, 1); // no RandomNoise
+});
+
+test("patchStockForClip: a chained film sets its own length, restarts at load 0 and checks the trim settings", () => {
+  const template = JSON.parse(JSON.stringify(stockTemplate));
+  const mcId = Object.keys(template).find((id) => template[id].class_type === "MiniMaxH3MotionContext");
+  const loadId = Object.keys(template).find((id) => template[id].class_type === "MiniMaxH3MotionContextLoadLatent");
+  const saveId = Object.keys(template).find((id) => template[id].class_type === "MiniMaxH3MotionContextSaveLatent");
+  Object.assign(template[mcId].inputs, { context_length: "22", geiru_drop: true });
+  const chain = { continues: true, lengthFrames: 209, contextFrames: 22, dropFrames: 17 };
+  const run = (extra, i, t = template) => patchStockForClip(t, { ...stockClip, loras: [], ...extra }, { ...stockCtx, clipIndex: i });
+
+  const next = run({ chain }, 2);
+  assert.deepEqual([next.critical, next.prompt[loadId].inputs.clip_index, next.prompt[saveId].inputs.clip_index], [[], 2, 3]);
+  assert.ok(next.changes.some((c) => c.includes("209 frames")));
+  const restart = run({ chain: { ...chain, continues: false } }, 2);
+  assert.deepEqual([restart.prompt[loadId].inputs.clip_index, restart.prompt[saveId].inputs.clip_index], [0, 3]);
+  // no chain block (older zip): consecutive chaining as before
+  assert.equal(run({}, 2).prompt[loadId].inputs.clip_index, 2);
+
+  template[mcId].inputs.geiru_drop = false;
+  assert.equal(run({ chain }, 1).critical.length, 1);
+  const plain = JSON.parse(JSON.stringify(template));
+  delete plain[loadId];
+  delete plain[saveId];
+  assert.ok(run({ chain }, 1, plain).critical.some((c) => c.includes("chained film")));
+});
+
+test("patchStockForClip: Chain Upscale wired to Save Latent is not flagged for its own clip_index", () => {
+  const run = (inputs) => patchStockForClip(
+    { ...stockTemplate, "921": { class_type: "MiniMaxH3ChainUpscale", inputs: { clip_index: 1, make_movie: false, ...inputs } } },
+    { ...stockClip, loras: [] }, stockCtx);
+  const flagged = (r) => r.critical.some((c) => c.includes("#921"));
+
+  const off = run({ latent_path: ["684", 0], follow_save_latent: false });
+  assert.ok(!flagged(off) && !off.changes.some((c) => c.includes("#921")));
+  const on = run({ latent_path: ["684", 0], follow_save_latent: true });
+  assert.ok(!flagged(on) && on.changes.some((c) => c.includes("#921")));
+  assert.ok(flagged(run({ latent_path: ["684", 0], follow_save_latent: true, make_movie: true })));
+  assert.ok(flagged(run({ follow_save_latent: false })));
+});
+
+test("framesForSeconds snaps to 5 + 17n", () => {
+  assert.deepEqual([5, 8, 15, 0.1].map(framesForSeconds), [124, 192, 362, 5]);
+});
+
+console.log(`\n${n} passed`);

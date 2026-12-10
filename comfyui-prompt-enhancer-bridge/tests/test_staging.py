@@ -225,6 +225,12 @@ def test_refmods_are_normalised_not_staged():
     with_tmp_root(run)
 
 
+def test_pick_tab():
+    assert staging.pick_tab(["a", "b"], {"a": 1, "b": 2, "other": 3}) == "b"
+    assert staging.pick_tab(["a", "b"], {"a": 1}) == "a"
+    assert staging.pick_tab([], {"other": 3}) is None
+
+
 if __name__ == "__main__":
     test("happy path stages files and rewrites absPath", test_happy_path)
     test("zip with no manifest.json raises ManifestError and cleans up", test_missing_manifest_raises)
@@ -238,4 +244,5 @@ if __name__ == "__main__":
     test("missing voice file raises ManifestError", test_missing_voice_file_raises)
     test("loras normalised, not staged", test_loras_are_normalised_not_staged)
     test("refMods normalised, not staged", test_refmods_are_normalised_not_staged)
+    test("pick_tab: last focused connected tab only", test_pick_tab)
     print(f"\n{n} passed")

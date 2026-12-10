@@ -9,7 +9,7 @@
 //
 // No React, no fetch — tested directly (test/directorExport.test.js).
 
-import { parseH3Sections, splitShots, cleanShotText } from './directorShots'
+import { parseH3Sections, splitShots, subjectPictures, cleanShotText } from './directorShots'
 
 export const DIRECTOR_FPS = 24
 export const DIRECTOR_MAX_SUBJECTS = 9          // MAX_SUBJECT_SLOTS in the Director
@@ -274,8 +274,13 @@ export function buildSingleDirectorTimeline({
   const sections = generatedText ? parseH3Sections(generatedText) : null
   const parsed = sections?.detailed ? splitShots(sections.detailed, secs) : null
   const nonPose = (refImages || []).filter(im => im.role !== 'pose_composition')
+  const pictureOf = subjectPictures(sections?.definitions)
+  const subjectImage = (M) => {
+    if (!pictureOf.has(M)) return nonPose[M - 1]   // no definition line: assume list order
+    return (refImages || [])[pictureOf.get(M) - 1]
+  }
   const clean = (t) => cleanShotText(t, {
-    subjectSlotOf: (M) => { const i = used.indexOf(nonPose[M - 1]); return i >= 0 ? i + 1 : null },
+    subjectSlotOf: (M) => { const i = used.indexOf(subjectImage(M)); return i >= 0 ? i + 1 : null },
     speakerRef: (n) => {
       const voiced = subjects.findIndex(sj => sj.voice)
       const person = used.findIndex(im => directorKind(im) === 'person')

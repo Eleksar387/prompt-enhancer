@@ -13,6 +13,7 @@
 // an error: an over-strict checker trains the user to ignore the badge.
 
 import { findMalformedTags, parseShots, parseShotLabelUsage, numberSubjects } from './manualH3'
+import { parseH3Sections, subjectPictures } from './directorShots'
 
 const BASE3 = ['integrated_multimodal_description:', 'overall_soundscape:', 'non_diegetic_music:']
 const REF2VA_LABELS = ['subject_definitions:', 'summary:', 'retention_analysis:', 'detailed_description:', 'overall_soundscape:', 'non_diegetic_music:']
@@ -91,21 +92,35 @@ const checkFence = (text) => /^```/.test((text || '').trim())
 // have a matching reference image, and every supplied reference should be
 // mentioned somewhere. Adapted from validateManualH3's Ref2VA branch
 // (manualH3.js) — same logic, applied to generated rather than typed text.
-function checkRefCrossReference(text, refImages) {
+function checkRefCrossReference(text, refImages, refVideo = null) {
   const warnings = []
   const entries = numberSubjects(refImages || [])
   const { usage } = parseShotLabelUsage(text)
+  // The writers number subjects differently, so the text's own definition lines win over
+  // list order. A defined subject with no picture is a RefMod.
+  const defs = subjectPictures(parseH3Sections(text).definitions)
+  const hasPicture = (n) => entries.some(e => e.pictureN === n)
+  const knownSubject = (M) => defs.size
+    // with a reference video, a pictureless subject may come from it
+    ? defs.has(M) && ((refVideo && defs.get(M) == null) || defs.get(M) == null ? entries.length > 0 : hasPicture(defs.get(M)))
+    : entries.some(e => e.subjectM === M)
+  let pictureless = [...defs.values()].filter(n => n == null).length
   for (const label of Object.keys(usage)) {
     const [kind, numStr] = label.split(' ')
     const num = Number(numStr)
     const known = kind === 'Picture'
       ? entries.some(e => e.pictureN === num)
-      : entries.some(e => e.subjectM === num)
+      : knownSubject(num)
     if (!known) warnings.push(`Text references <${label}>, but no reference image defines it.`)
   }
   for (const e of entries) {
     const label = e.subjectM ? `Subject ${e.subjectM}` : `Picture ${e.pictureN}`
-    if (!usage[label] || !usage[label].length) {
+    const labels = defs.size
+      ? [`Picture ${e.pictureN}`, ...[...defs].filter(([, n]) => n === e.pictureN).map(([M]) => `Subject ${M}`)]
+      : [label]
+    if (!labels.some(l => usage[l]?.length)) {
+      // a RefMod entry has no picture to match by
+      if (pictureless > 0) { pictureless--; continue }
       warnings.push(`Reference image for <${label}> is never mentioned in the generated text.`)
     }
   }
@@ -139,7 +154,9 @@ function checkAnchorTimestamps(text, anchors) {
 // anchors, `[{ pictureN, atSeconds }]`) is optional and only checked for
 // Ref2VA. `ok` reflects errors only — warnings never flip the badge from
 // green, or it would rarely show green at all.
-export function checkH3Prompt(text, { mode, refImages = [], anchors = [] } = {}) {
+// `refVideo`: true/false when the caller knows whether a reference video is
+// attached, null when it does not (Scriptwriter) — then nothing is checked.
+export function checkH3Prompt(text, { mode, refImages = [], anchors = [], refVideo = null } = {}) {
   const body = text || ''
   if (!body.trim()) return { ok: false, errors: ['Output is empty.'], warnings: [] }
 
@@ -167,7 +184,9 @@ export function checkH3Prompt(text, { mode, refImages = [], anchors = [] } = {})
     }
   }
   if (mode === 'Ref2VA') {
-    warnings.push(...checkRefCrossReference(body, refImages))
+    warnings.push(...checkRefCrossReference(body, refImages, refVideo))
+    if (refVideo === true && !/<Video 1>/.test(body)) warnings.push('A reference video is attached, but <Video 1> is never mentioned in the generated text.')
+    if (refVideo === false && /<Video \d+>/.test(body)) warnings.push('Text references <Video N>, but no reference video is attached.')
     if (anchors.length) warnings.push(...checkAnchorTimestamps(body, anchors))
   }
   if (body.length > MAX_CHARS) {

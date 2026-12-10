@@ -1511,7 +1511,8 @@ GENERAL RULES
    already fixed; instead place the camera in the direction the character is already looking, and state explicitly
    that they do NOT look into the lens.${R4_FACING}
 5. Cuts only when they introduce new information (subject, space, state, viewpoint, time) — prefer camera movement
-   over a cut otherwise. Shot 1 has no timestamp. Each later shot begins "At MM:SS.mmm, " followed by a cut phrase
+   over a cut otherwise. Shot 1 has no timestamp. Each later shot begins "At S.SSs, " (seconds, two
+   decimals, e.g. "At 4.00s, ") followed by a cut phrase
    — vary it naturally rather than repeating the same wording every time (e.g. "the camera cuts to", "the shot
    cuts to", "the shot transitions to", "the shot changes to", "the shot switches to") — with strictly increasing
    timestamps that fall before the video ends. Use a cross-dissolve, fade, or wipe only when the user explicitly
@@ -1713,6 +1714,9 @@ a restated narrative sentence. When the role is wardrobe/clothing, scope <Subjec
 fabric, color, pattern, fit — and state explicitly that the wearer's face, body, and identity in that reference
 photo are NOT carried over; only the clothing transfers onto the video's actual subject (a separate
 subject-identity reference, or the scene text if none is given).
+Exception — "Location" and "Style" references: a place or a look, not a subject. Each gets a standalone <Picture N>
+line and NO <Subject N> (so they never shift <Subject> numbering), e.g. "<Picture 1> is the location reference for
+the sauna interior, guiding …".
 Exception — "Pose / Composition": a storyboard / composition anchor, not reusable visible content. It gets a
 standalone <Picture N> line and NO <Subject N> at all: "<Picture 3> is a storyboard reference for [Shot 1] and
 [Shot 2], defining their viewpoint, subject placement, and shot order." Name the shots it actually governs.
@@ -1812,6 +1816,36 @@ language.`;
 // rule 5's hard-cut-by-default: an anchor must NOT create a new [Shot N] by
 // itself, or every one of rule 5's contiguous-range and cut-timestamp
 // guarantees would need re-deriving per anchor.
+// Chained films (H3 Motion Context, src/chainTiming.js). Appended to
+// SYSTEM_PROMPT_DIRECTOR_H3 only when the film is chained.
+export const H3_CHAIN_DIRECTOR_ADDENDUM = `
+
+CHAINED FILM. These clips are rendered one after another and each one continues from the frames of the one before, so a
+scene plays as one unbroken take. These rules OVERRIDE the STITCHING rule, the tail-settle rule and every other
+duration limit above:
+- duration is an integer 4–12: the seconds the audience sees.
+- Add "end_state" to every clip: one sentence with the physical state at its last moment — positions, posture, where
+  the eyes and hands are, what the camera is doing.
+- Clips that share a "scene_id" and "location_id" are ONE continuous take. The next clip begins exactly in the previous
+  clip's end_state: same place, wardrobe, light and positions, no time jump. A change of framing comes from a camera move
+  or an internal cut after the clip has started.
+- Do not end a clip on a held or frozen pose and do not write "trim held frames at the join": motion carries on into
+  the next clip.
+- A change of location or time needs a new scene_id or location_id; that clip then opens on a clean cut.
+- Do not give two consecutive clips of one scene separate re-introductions of the character or the place.`
+
+// Appended to the clip writer's system prompt for every clip of a chained film.
+export const H3_CHAIN_ADDENDUM = `
+
+CHAINED CLIP. The user message's "Chained clip" block gives the part of the generated timeline that is kept. It
+OVERRIDES the rules about a settling tail:
+- Every beat, [Shot N] change and spoken word falls inside the kept window. Nothing new starts after it.
+- After the window, the movement already in progress simply continues; do not end on a freeze or a settled pose.
+- When the clip CONTINUES the previous one: [Shot 1] opens in exactly the stated join state, framing and camera move,
+  with only small natural movement (a breath, a glance, the move carrying on) until the window starts. No cut, no
+  re-introduction of the scene and no dialogue before then. Change the shot later, if at all.
+- Never mention clips, chaining, joins or these timing rules in the output.`
+
 export const H3_MULTIFRAME_ADDENDUM = `
 
 TIMELINE ANCHORS (Add Guide). The user message's "Timeline anchors" block lists one or more <Picture N> — already

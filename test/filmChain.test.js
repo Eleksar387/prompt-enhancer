@@ -1,0 +1,65 @@
+import { describe, it, expect } from 'vitest'
+import { newFilm, addClip, dropLastClip, chooseTake, updateClip, takeChain, sendBlocker, clipPlan, filmMessageBlock, seenFrameTimes, chosenVideos } from '../src/filmChain'
+
+const take = (id, prompt = 'detailed_description: [Shot 1] She sits.') => ({ id, prompt, video: { filename: `${id}.mp4`, subfolder: 'video' } })
+const rendered = (film, i, id) => chooseTake(updateClip(film, i, { takes: [take(id)] }), i, id)
+
+describe('film chain', () => {
+  it('starts with one 192-frame clip and keeps continuing clips at 192', () => {
+    let film = newFilm('abc-123')
+    expect(film.id).toBe('abc123')
+    expect(clipPlan(film.clips[0]).lengthFrames).toBe(192)
+    expect(addClip(film)).toBe(film) // nothing chosen yet
+    film = addClip(rendered(film, 0, 'a'))
+    expect(film.clips[1]).toMatchObject({ scene: 1, pos: 2, seconds: 6 })
+    expect(clipPlan(film.clips[1]).lengthFrames).toBe(192)
+    expect(dropLastClip(film).clips).toHaveLength(1)
+  })
+
+  it('loads the previous slot when continuing, and restarts in a new scene on a cut', () => {
+    const one = rendered(newFilm('f'), 0, 'a')
+    const cont = addClip(one)
+    expect(takeChain(cont, 1, 7)).toMatchObject({ continues: true, index: 2, seed: 7, from: 'h3_context_pe/film-f/scene-1/clip_00001.safetensors' })
+    const cut = addClip(one, { continues: false })
+    expect(cut.clips[1]).toMatchObject({ scene: 2, pos: 1 })
+    expect(takeChain(cut, 1, 7)).not.toHaveProperty('from')
+    expect(takeChain(one, 0, 1)).toMatchObject({ continues: false, index: 1 })
+  })
+
+  it('marks later clips of the scene stale when another take is chosen', () => {
+    let film = rendered(addClip(rendered(newFilm('f'), 0, 'a')), 1, 'b')
+    film = updateClip(film, 0, { takes: [take('a'), take('c')], seen: 'x' })
+    const again = chooseTake(film, 0, 'c')
+    expect(again.clips[1].stale).toBe(true)
+    expect(again.clips[0].seen).toBe('')
+    expect(chooseTake(film, 0, 'a').clips[1].stale).toBe(false)
+    expect(chosenVideos(film).map((v) => v.filename)).toEqual(['a.mp4', 'b.mp4'])
+  })
+
+  it('blocks a continuing clip whose predecessor is not chosen', () => {
+    let film = addClip(rendered(newFilm('f'), 0, 'a'))
+    expect(sendBlocker(film, 1)).toBe('')
+    film = updateClip(film, 0, { chosen: null })
+    expect(sendBlocker(film, 1)).toMatch(/clip 1 first/)
+  })
+
+  it('tells the writer what happened, what was seen and what the user wants', () => {
+    let film = { ...newFilm('f'), goal: 'they leave' }
+    expect(filmMessageBlock(film, 0)).toMatch(/first clip/)
+    film = addClip(rendered(film, 0, 'a'))
+    film = updateClip(updateClip(film, 0, { seen: 'She is standing.' }), 1, { direction: 'she waves' })
+    const msg = filmMessageBlock(film, 1)
+    expect(msg).toContain('Clip 1: [Shot 1] She sits.')
+    expect(msg).toContain('She is standing.')
+    expect(msg).toContain('she waves')
+    expect(msg).toContain('they leave')
+    expect(msg).toContain('CONTINUES')
+  })
+
+  it('samples mostly near the end', () => {
+    const t = seenFrameTimes(6)
+    expect(t[0]).toBe(0)
+    expect(t[t.length - 1]).toBe(5.95)
+    expect(t.filter((x) => x > 4)).toHaveLength(3)
+  })
+})

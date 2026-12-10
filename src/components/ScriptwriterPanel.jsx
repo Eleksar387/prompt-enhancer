@@ -9,7 +9,7 @@ import {
   // does not mean adding an import here.
   SYSTEM_PROMPT_STORY, SYSTEM_PROMPT_SCRIPTWRITER, SYSTEM_PROMPT_SCRIPTWRITER_SOURCE, SYSTEM_PROMPT_DIRECTOR, SYSTEM_PROMPT_DIRECTOR_H3,
   VISION_PROMPT_SCRIPTWRITER, VISION_PROMPT_MINIMAX_H3_REF,
-  MINIMAX_H3_RESOLUTIONS, MINIMAX_H3_REF_ROLES, MINIMAX_H3_PRESERVE_OPTIONS, H3_MULTIFRAME_ADDENDUM,
+  MINIMAX_H3_RESOLUTIONS, MINIMAX_H3_REF_ROLES, MINIMAX_H3_PRESERVE_OPTIONS, H3_MULTIFRAME_ADDENDUM, H3_CHAIN_ADDENDUM, H3_CHAIN_DIRECTOR_ADDENDUM,
   aspectParts, aspectSceneHint, aspectFramingHint,
   SCRIPTWRITER_NSFW_LINE, SCRIPTWRITER_NSFW_VISION_LINE,
   SPOKEN_LANGUAGES, DEFAULT_SPOKEN_LANG, spokenLangDef,
@@ -22,9 +22,11 @@ import {
   RUNTIME_OPTIONS, sceneBudget, runtimeLine, sceneTimeLine, normalizeSceneSeconds, clampH3Duration,
   mergedBeats, mergeBlocker, isMergeEligible as packMergeEligible, packMaxFor, unpackableScenes,
 } from '../clipPacker'
+import { chainPlan, chainPlanStale, chainMessageBlock, clampChainSeconds, CHAIN_MAX_SECONDS } from '../chainTiming'
 import { lorasByIds, loraInstruction, withLoraTriggers, loraManifestEntries } from '../loras'
 import { generateId } from '../db'
-import { loadComfyCfg, saveComfyCfg, sendShot, fetchComfyOutputs, fetchComfyImageBlob } from '../comfy'
+import MegapixelsPicker from './MegapixelsPicker'
+import { loadComfyCfg, saveComfyCfg, sendFilm, fetchComfyOutputs, fetchComfyImageBlob, resolutionFields } from '../comfy'
 import { parseStoryOptions } from '../storyOptions'
 import ScriptwriterRefImages from './ScriptwriterRefImages'
 import ScriptwriterVoiceRefs from './ScriptwriterVoiceRefs'
@@ -585,8 +587,6 @@ export default function ScriptwriterPanel({
   const comfyCfg = comfyCfgProp || comfyCfgLocal
   const setComfyCfg = setComfyCfgProp || setComfyCfgLocal
   useEffect(() => { if (!setComfyCfgProp) saveComfyCfg(comfyCfgLocal) }, [comfyCfgLocal, setComfyCfgProp])
-  // { key: "<shotIdx>-<frameKey>" | null, state: 'idle'|'sending'|'done'|'error', error }
-  const [comfyFrame, setComfyFrame] = useState({ key: null, state: 'idle', error: '' })
 
   const [phase, setPhase] = useState(initialState?.phase || 'input')
   const [idea, setIdea] = useState(initialState?.idea || '')
@@ -646,6 +646,21 @@ export default function ScriptwriterPanel({
   const [promptTarget, setPromptTarget] = useState(initialState?.promptTarget || DEFAULT_PROMPT_TARGET)
   const [aspectRatio, setAspectRatio]   = useState(initialState?.aspectRatio ?? initialState?.h3Ratio ?? DEFAULT_ASPECT_RATIO)
   const [pacing, setPacing]             = useState(initialState?.pacing || 'standard')
+  // Chain the clips into one continuous video (H3 Motion Context). On for a new
+  // film; a restored entry that predates the option stays unchained.
+  const [chained, setChained]           = useState(initialState ? !!initialState.chained : true)
+  const chainOn = chained && promptTarget === 'minimax_h3'
+  const directorSystem = () => promptTarget === 'minimax_h3'
+    ? SYSTEM_PROMPT_DIRECTOR_H3 + (chainOn ? H3_CHAIN_DIRECTOR_ADDENDUM : '')
+    : SYSTEM_PROMPT_DIRECTOR
+  const h3Seconds = (v, fallback) => chainOn ? clampChainSeconds(v, fallback) : clampH3Duration(v, fallback)
+  const packLimit = (max) => (chainOn && max ? Math.min(max, CHAIN_MAX_SECONDS) : max)
+  const chainFor = (shot) => {
+    if (!chainOn) return null
+    const shots = directorsCut?.shots || []
+    const i = shots.indexOf(shot)
+    return i < 0 ? null : chainPlan(shots, i)
+  }
   // Active *style* LoRAs for this film. Character LoRAs are deliberately NOT
   // activated here: they are bound to a cast member in the bible and resolved
   // per clip (see lorasForShot), so a two-lead film never sprays both leads'
@@ -682,6 +697,7 @@ export default function ScriptwriterPanel({
   const [copiedAll, setCopiedAll] = useState(false)
   const [copiedFrame, setCopiedFrame] = useState(null)
   const [exporting, setExporting] = useState(false)
+  const [filmSend, setFilmSend] = useState({ state: 'idle' })
   // Per-item AI re-write: index of the scene being rewritten on the script
   // screen / the clip being rewritten by the Director (dircut screen) /
   // re-prompted by phase 3 (video-prompts screen).
@@ -754,10 +770,9 @@ export default function ScriptwriterPanel({
     sessionId.current = generateId()
     setPhase('input'); setIdea(''); setGenre('auto'); setSourceMode(false); setSceneCount(1)
     setScript(null); setDirectorsCut(null); setFinalPrompts([]); setFramePrompts([])
-    setPromptTarget(DEFAULT_PROMPT_TARGET); setAspectRatio(DEFAULT_ASPECT_RATIO); setPacing('standard'); setPortraitDraft({})
+    setPromptTarget(DEFAULT_PROMPT_TARGET); setAspectRatio(DEFAULT_ASPECT_RATIO); setPacing('standard'); setChained(true); setPortraitDraft({})
     setError(''); setRawFallback(''); setCopied(null); setCopiedAll(false)
     setSceneBusy(null); setShotBusy(null); setPromptBusy(null)
-    setComfyFrame({ key: null, state: 'idle', error: '' })
     setPicker({ key: null, loading: false, error: '', items: [] })
     setAttach({ key: null, state: 'idle', error: '' })
     setRefImages([])
@@ -1015,7 +1030,7 @@ export default function ScriptwriterPanel({
       model: writerModel,
       vision: refs.some(im => im.caption && im.caption.trim()) ? visModel : null,
       idea: idea.trim(), genre, mature, sourceMode, sceneCount, runtime, phase: phaseName,
-      promptTarget, aspectRatio, pacing, spokenLang: spokenLangId, loraIds: activeLoraIds, loraStrengths, refModIds: activeRefModIds,
+      promptTarget, aspectRatio, pacing, chained, spokenLang: spokenLangId, loraIds: activeLoraIds, loraStrengths, refModIds: activeRefModIds,
       // Full Auto's `idea` is a fixed ~180-char boilerplate instruction plus
       // the user's hint appended after it (see buildAutoIdea) — a plain
       // 80-char truncation of `idea` (as the History card does) always shows
@@ -1220,7 +1235,7 @@ export default function ScriptwriterPanel({
     const framingHint = aspectFramingHint(aspectRes(aspectRatio))
     const framingLine = framingHint ? `\nFraming for delivery: ${framingHint}` : ''
     const userMsg = `Script:\n${JSON.stringify(script, null, 2)}${lookLine}${langLine}${pacingLine}${timeLine}${framingLine}${nsfwLine}${refBlock}${isH3 ? refModCanonBlock(activeRefMods, promptTarget) : ''}\n\nOutput only valid JSON.`
-    const phase2System = isH3 ? SYSTEM_PROMPT_DIRECTOR_H3 : SYSTEM_PROMPT_DIRECTOR
+    const phase2System = directorSystem()
     // See the note by window.__peLastPhase1Message above — same idea, one
     // phase later. This is the one to check when a scene the script clearly
     // wrote (a flashback, say) isn't showing up right in the clip breakdown:
@@ -1252,7 +1267,7 @@ export default function ScriptwriterPanel({
         const picked = isH3 ? resolveRefSelection(reference_images, capd) : null
         return {
           ...rest,
-          duration: isH3 ? clampH3Duration(s.duration, 7) : (s.duration || 4),
+          duration: isH3 ? h3Seconds(s.duration, 7) : (s.duration || 4),
           ...(picked ? { refs: picked } : {}),
         }
       })
@@ -1263,7 +1278,7 @@ export default function ScriptwriterPanel({
       // location / cast, no dialogue, at most TWO facial beats, within the
       // pacing's clip cap) and the model only rewrites an already-compatible
       // pair as one clip. Whatever still can't be packed is surfaced below.
-      const packMax = isH3 ? packMaxFor(pacing) : 0
+      const packMax = isH3 ? packLimit(packMaxFor(pacing)) : 0
       if (isH3 && packMax) {
         let i = 0
         while (i < data.shots.length - 1) {
@@ -1538,7 +1553,14 @@ export default function ScriptwriterPanel({
     const refs = shotRefs(shot, scene, refsList)
     const virtualRefs = virtualRefsFor(refs)
     const isRef = refs.length > 0 || virtualRefs.length > 0
-    const anchors = refs.length ? activeAnchorsForRefs(shot, refs) : []
+    const chain = chainFor(shot)
+    // Anchor times are authored against the visible clip; a continuing chain
+    // clip's generated timeline starts `startSec` earlier.
+    const anchors = (refs.length ? activeAnchorsForRefs(shot, refs) : [])
+      .map(a => ({ ...a, atSeconds: a.atSeconds + (chain?.startSec || 0) }))
+    const chainBlock = chain
+      ? `\n\n${chainMessageBlock(chain, directorsCut.shots[directorsCut.shots.indexOf(shot) - 1])}`
+      : ''
 
     const dialogues = shotDialogues(shot, scene)
     const dialogueBlock = dialogues.length
@@ -1619,7 +1641,7 @@ export default function ScriptwriterPanel({
     return `${head}\n\n`
       + `${block}`
       + `Aspect ratio: ${ratio.label} (${ratio.note})${langLine}${lookLine}\n`
-      + `Target duration: ${shot.duration || 7} seconds\n\n`
+      + `Target duration: ${chain ? chain.lengthSec : shot.duration || 7} seconds${chainBlock}\n\n`
       + `Scene / action:\n${action}\n\n`
       + `Requested camera moves (incorporate these):\n- ${shot.camera_movement || 'Not specified by the Director — choose a move motivated by this clip\'s own beat; do not default to a locked-off frame'}\n- ${shot.camera_framing || 'Medium shot'}${eyeLine}\n\n`
       + `Style / mood: ${shot.lighting_mood || script?.look || 'natural'}${dialogueBlock}`
@@ -1633,8 +1655,8 @@ export default function ScriptwriterPanel({
   // buildH3ShotMessage's own anchors computation, so the addendum is present
   // exactly when the "Timeline anchors" block it explains is present).
   const clipSystemForShot = (shot) => {
-    const base = clipSystemFor(promptTarget)
-    if (promptTarget !== 'minimax_h3') return base
+    if (promptTarget !== 'minimax_h3') return clipSystemFor(promptTarget)
+    const base = clipSystemFor(promptTarget) + (chainOn ? H3_CHAIN_ADDENDUM : '')
     const scene = script?.scenes?.find(s => String(s.id) === String(shot.scene_id))
     const refs = shotRefs(shot, scene)
     return activeAnchorsForRefs(shot, refs).length ? base + H3_MULTIFRAME_ADDENDUM : base
@@ -1718,12 +1740,13 @@ export default function ScriptwriterPanel({
       // "Per-clip reference pinning" — so a live recompute would validate a
       // stale prompt against the wrong mode).
       const h3Mode = isH3 ? (isRefShot ? 'Ref2VA' : 'T2VA') : null
+      const chain = chainFor(shot)
       return callOllama(writerModel, userMsg, systemPrompts[i], cfg, 0.7)
         .then(({ text: raw, usage }) => {
           if (looksLikeRefusal(raw)) throw Object.assign(new Error(raw.trim()), { isRefusal: true })
           const text = withLoraTriggers(isH3 ? normalizeH3Prompt(raw, isRefShot) : raw, lorasForShot(shot), promptTarget)
-          setFinalPrompts(prev => prev.map((p, idx) => idx === i ? { ...p, text, usage, loading: false, h3Mode } : p))
-          results[i] = { shotNumber: shot.shot_number, sceneTitle: shot.scene_title, text, h3Mode }
+          setFinalPrompts(prev => prev.map((p, idx) => idx === i ? { ...p, text, usage, loading: false, h3Mode, chain } : p))
+          results[i] = { shotNumber: shot.shot_number, sceneTitle: shot.scene_title, text, h3Mode, chain }
         })
         .catch(e => {
           if (e?.isRefusal && !refusal) refusal = { shotNumber: shot.shot_number, message: e.message }
@@ -1865,7 +1888,7 @@ export default function ScriptwriterPanel({
       + `${task} `
       + `Output only valid JSON: {"shots":[ <the one ${noun} object, exactly the same fields as the others> ]}.`
     try {
-      const { text } = await callOllama(writerModel, userMsg, isH3now ? SYSTEM_PROMPT_DIRECTOR_H3 : SYSTEM_PROMPT_DIRECTOR, cfg, 0.85, { format: 'json' })
+      const { text } = await callOllama(writerModel, userMsg, directorSystem(), cfg, 0.85, { format: 'json' })
       const raw = parseJSON(text)
       const arr = Array.isArray(raw?.shots) ? raw.shots : raw?.shot ? [raw.shot] : Array.isArray(raw) ? raw : []
       const fresh = (normalizeDirectorsCut({ shots: arr }, script).shots || [])[0]
@@ -1911,7 +1934,6 @@ export default function ScriptwriterPanel({
   const renumberPrompts = (prompts) => (prompts || []).map((p, i) => ({ ...p, shotNumber: i + 1 }))
   const clearShotTransients = () => {
     setPicker({ key: null, loading: false, error: '', items: [] })
-    setComfyFrame({ key: null, state: 'idle', error: '' })
     setAttach({ key: null, state: 'idle', error: '' })
   }
   const insertShot = (atIndex) => {
@@ -2000,10 +2022,10 @@ export default function ScriptwriterPanel({
       + (beatsTotal === 0
         ? `They share the same scene, location and cast, and neither needs its own facial/emotional beat — this is a pure locomotion/setup run. `
         : `They share the same scene, location and cast and neither carries dialogue. Together they hold ${beatsTotal} facial/emotional beat${beatsTotal === 1 ? '' : 's'} (the limit is 2 per clip): keep every one, in order, as an observable physical change (use an internal [Shot N] cut between them if it helps) and do not add a new one. `)
-      + `Use ONE camera move for the whole thing, and keep "duration" within the 4-15s H3 cap. `
+      + `Use ONE camera move for the whole thing, and keep "duration" within the 4-${chainOn ? CHAIN_MAX_SECONDS : 15}s cap. `
       + `Keep "scene_id": ${JSON.stringify(a.scene_id)}. `
       + `Output only valid JSON: {"shots":[ <the one merged ${noun}, exactly the same fields as the others> ]}.`
-    const { text } = await callOllama(writerModel, userMsg, isH3now ? SYSTEM_PROMPT_DIRECTOR_H3 : SYSTEM_PROMPT_DIRECTOR, cfg, 0.6, { format: 'json' })
+    const { text } = await callOllama(writerModel, userMsg, directorSystem(), cfg, 0.6, { format: 'json' })
     const raw = parseJSON(text)
     const arr = Array.isArray(raw?.shots) ? raw.shots : raw?.shot ? [raw.shot] : Array.isArray(raw) ? raw : []
     const fresh = (normalizeDirectorsCut({ shots: arr }, script).shots || [])[0]
@@ -2022,7 +2044,7 @@ export default function ScriptwriterPanel({
       shot_number: a.shot_number,
       scene_id: a.scene_id,
       scene_title: a.scene_title,
-      duration: clampH3Duration(fresh.duration || ((Number(a.duration) || 0) + (Number(b.duration) || 0)) || 7),
+      duration: h3Seconds(fresh.duration || ((Number(a.duration) || 0) + (Number(b.duration) || 0)) || 7),
       beats: beatsTotal,
       ...(picked ? { refs: picked } : (mergedRefs ? { refs: mergedRefs } : {})),
       ...(mergedVoices ? { voiceCharacterIds: mergedVoices } : {}),
@@ -2058,7 +2080,7 @@ export default function ScriptwriterPanel({
       + `You already broke this script into the following clips:\n${JSON.stringify(shots, null, 2)}\n\n`
       + `${task} `
       + `Output only valid JSON: {"shots":[ <the one new clip, exactly the same fields as the others> ]}.`
-    const { text } = await callOllama(writerModel, userMsg, SYSTEM_PROMPT_DIRECTOR_H3, cfg, 0.6, { format: 'json' })
+    const { text } = await callOllama(writerModel, userMsg, directorSystem(), cfg, 0.6, { format: 'json' })
     const raw = parseJSON(text)
     const arr = Array.isArray(raw?.shots) ? raw.shots : raw?.shot ? [raw.shot] : Array.isArray(raw) ? raw : []
     const fresh = (normalizeDirectorsCut({ shots: arr }, script).shots || [])[0]
@@ -2141,7 +2163,7 @@ export default function ScriptwriterPanel({
     if (phase !== 'dircut' || shotBusy !== null || promptBusy !== null || !directorsCut) return
     const a = directorsCut.shots[si], b = directorsCut.shots[si + 1]
     if (!a || !b) return
-    const why = mergeBlocker(a, b)
+    const why = mergeBlocker(a, b, chainOn ? { maxClip: CHAIN_MAX_SECONDS } : undefined)
     if (why && typeof window !== 'undefined' && !window.confirm(
       `Clip ${a.shot_number} and ${b.shot_number} shouldn't normally be merged: ${why}. Merging them may not read correctly. Merge anyway?`
     )) return
@@ -2214,16 +2236,17 @@ export default function ScriptwriterPanel({
       const text = withLoraTriggers(isH3now ? normalizeH3Prompt(raw, isRefShot) : raw, lorasForShot(shot), promptTarget)
       // Frozen at generation time — see the matching comment in runPhase3.
       const h3Mode = isH3now ? (isRefShot ? 'Ref2VA' : 'T2VA') : null
+      const chain = chainFor(shot)
       let saved = null
       setFinalPrompts(prev => {
-        const next = prev.map((p, i) => i === idx ? { ...p, text, usage, loading: false, error: '', h3Mode } : p)
+        const next = prev.map((p, i) => i === idx ? { ...p, text, usage, loading: false, error: '', h3Mode, chain } : p)
         saved = next
         return next
       })
       if (saved) commitHistory({
         ...basePayload('done', refs),
         script, directorsCut,
-        finalPrompts: saved.map(p => ({ shotNumber: p.shotNumber, sceneTitle: p.sceneTitle, text: p.text || '', usage: p.usage || null, h3Mode: p.h3Mode || null })),
+        finalPrompts: saved.map(p => ({ shotNumber: p.shotNumber, sceneTitle: p.sceneTitle, text: p.text || '', usage: p.usage || null, h3Mode: p.h3Mode || null, chain: p.chain || null })),
         framePrompts: serializeFramePrompts(framePrompts),
       })
     } catch (e) {
@@ -2268,7 +2291,7 @@ export default function ScriptwriterPanel({
       if (saved) commitHistory({
         ...basePayload('done', refImages),
         script, directorsCut,
-        finalPrompts: saved.map(p => ({ shotNumber: p.shotNumber, sceneTitle: p.sceneTitle, text: p.text || '', usage: p.usage || null, h3Mode: p.h3Mode || null })),
+        finalPrompts: saved.map(p => ({ shotNumber: p.shotNumber, sceneTitle: p.sceneTitle, text: p.text || '', usage: p.usage || null, h3Mode: p.h3Mode || null, chain: p.chain || null })),
         framePrompts: serializeFramePrompts(framePrompts),
       })
     } catch (e) {
@@ -2383,30 +2406,6 @@ export default function ScriptwriterPanel({
     }))
   }
 
-  // Pushes one generated frame-image prompt to the Prompt Enhancer Bridge node
-  // pack in ComfyUI (same slot mechanism the main app's "→ ComfyUI" button uses).
-  // No input images in the scriptwriter flow, so the shot carries an empty image set.
-  const sendFrameToComfy = async (shotIdx, frameKey) => {
-    const fp = framePrompts[shotIdx]?.frames[frameKey]
-    if (!fp?.text) return
-    const shot = directorsCut.shots[shotIdx]
-    const ck = `${shotIdx}-${frameKey}`
-    setComfyFrame({ key: ck, state: 'sending', error: '' })
-    try {
-      await sendShot({
-        positive: fp.text, negative: '', target: fp.target,
-        duration: shot.duration || 4, frameMode: 'single',
-        shot: shot.shot_number, scene: shot.scene_title, frame: frameKey,
-        images: { first: '', mid: '', last: '', ref: [] },
-      }, comfyCfg.url, comfyCfg.slot)
-      setComfyFrame({ key: ck, state: 'done', error: '' })
-      setTimeout(() => setComfyFrame(prev =>
-        prev.key === ck && prev.state === 'done' ? { key: null, state: 'idle', error: '' } : prev), 2500)
-    } catch (e) {
-      setComfyFrame({ key: ck, state: 'error', error: e.message })
-    }
-  }
-
   // Re-save the whole session under the same id at the CURRENT phase — used after
   // a frame image, a cast portrait, or a reference edit lands between phases. Pass
   // the just-computed framePrompts / refImages arrays to sidestep state-update lag.
@@ -2441,7 +2440,7 @@ export default function ScriptwriterPanel({
       script: scr || null,
       directorsCut: cutOverride || directorsCut || null,
       finalPrompts: (fp && fp.length)
-        ? fp.map(p => ({ shotNumber: p.shotNumber, sceneTitle: p.sceneTitle, text: p.text || '', usage: p.usage || null }))
+        ? fp.map(p => ({ shotNumber: p.shotNumber, sceneTitle: p.sceneTitle, text: p.text || '', usage: p.usage || null, h3Mode: p.h3Mode || null, chain: p.chain || null }))
         : null,
       framePrompts: serializeFramePrompts(framePromptsOverride || framePrompts),
     })
@@ -2594,26 +2593,6 @@ export default function ScriptwriterPanel({
     }
   }
 
-  const sendPortraitToComfy = async (key) => {
-    const d = portraitDraft[key]
-    const found = entityByKey(key)
-    if (!d?.text || !found) return
-    const ck = `portrait:${key}`
-    setComfyFrame({ key: ck, state: 'sending', error: '' })
-    try {
-      await sendShot({
-        positive: d.text, negative: '', target: d.target || PORTRAIT_DEFAULT_TARGET,
-        duration: 4, frameMode: 'single',
-        shot: 0, scene: `${found.kind} ${found.ent.name}`, frame: 'portrait',
-        images: { first: '', mid: '', last: '', ref: [] },
-      }, comfyCfg.url, comfyCfg.slot)
-      setComfyFrame({ key: ck, state: 'done', error: '' })
-      setTimeout(() => setComfyFrame(prev => prev.key === ck && prev.state === 'done' ? { key: null, state: 'idle', error: '' } : prev), 2500)
-    } catch (e) {
-      setComfyFrame({ key: ck, state: 'error', error: e.message })
-    }
-  }
-
   const attachPortraitImage = async (key, item) => {
     const found = entityByKey(key)
     if (!found) return
@@ -2727,8 +2706,8 @@ export default function ScriptwriterPanel({
 
   const copyAll = () => {
     const shots = directorsCut?.shots || []
-    const blocks = finalPrompts.filter(p => p.text).map((p, i) =>
-      `${clipHeader(p, shots[i], clipRefsFor(i))}\n\n${p.text}`)
+    const blocks = finalPrompts.map((p, i) => (p.text ? `${clipHeader(p, shots[i], clipRefsFor(i))}\n\n${p.text}` : null))
+      .filter(Boolean)
     navigator.clipboard.writeText(blocks.join('\n\n═══\n\n'))
     setCopiedAll(true)
     setTimeout(() => setCopiedAll(false), 2000)
@@ -2740,14 +2719,26 @@ export default function ScriptwriterPanel({
   const fileSafe = (s) => String(s || '').trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-').slice(0, 60) || 'untitled'
   const imgExt = (mt) => ((mt || 'image/jpeg').split('/')[1] || 'jpg').replace('jpeg', 'jpg')
   const audioExt = (mt) => ((mt || 'audio/mpeg').split('/')[1] || 'mp3').replace('mpeg', 'mp3').replace('x-', '')
-  const exportBundle = async () => {
+  // send: hand the ZIP to the open ComfyUI tab instead of downloading it
+  const exportBundle = async ({ send = false } = {}) => {
     if (exporting) return
+    // A chain has no gaps: every clip needs a prompt written for chaining.
+    if (chainOn) {
+      const gaps = finalPrompts.map((p, i) => (p.text && p.chain ? null : i + 1)).filter(Boolean)
+      if (gaps.length) {
+        const msg = `Chained film: clip ${gaps.join(', ')} has no chain-timed prompt. Use ✦ Rewrite on it (or turn chaining off) before exporting.`
+        setError(msg)
+        if (send) setFilmSend({ state: 'error', error: msg })
+        return
+      }
+    }
     setExporting(true)
     try {
       const zip = new JSZip()
       const isH3now = promptTarget === 'minimax_h3'
       const shots = directorsCut?.shots || []
-      const done = finalPrompts.filter(p => p.text)
+      // `at` keeps each prompt paired with its own clip when an earlier one is empty.
+      const done = finalPrompts.map((p, at) => ({ ...p, at })).filter(p => p.text)
 
       // Identifies this export run — same string the zip itself is named
       // after (computed once here so the two can never drift apart) — so a
@@ -2760,7 +2751,7 @@ export default function ScriptwriterPanel({
       const pad = (n) => String(n).padStart(2, '0')
       const allMd = []
       done.forEach((p, i) => {
-        const header = clipHeader(p, shots[i], clipRefsFor(i))
+        const header = clipHeader(p, shots[p.at], clipRefsFor(p.at))
         zip.file(`prompts/clip-${pad(p.shotNumber || i + 1)}.txt`, `${header}\n\n${p.text}\n`)
         allMd.push(`## Clip ${p.shotNumber} — ${p.sceneTitle}\n\n${header}\n\n\`\`\`\n${p.text}\n\`\`\``)
       })
@@ -2810,8 +2801,10 @@ export default function ScriptwriterPanel({
         runLabel,
         target: promptTarget,
         aspectRatio: aspectToken(aspectRatio),
+        ...(chainOn ? { joinFilm: true } : {}),
         clips: done.map((p, i) => {
-          const shot = shots[i]
+          const shot = shots[p.at]
+          const chain = chainOn ? p.chain : null
           // Keep refs/file lookups paired by index (not two independently
           // filtered arrays) so a reference with a caption but no saved file
           // (shouldn't happen, but don't let it silently shift every
@@ -2831,11 +2824,12 @@ export default function ScriptwriterPanel({
           // sorted view for the comfyui-prompt-enhancer-bridge's
           // PEClipGuideImage nodes, which need "1st guide in time, 2nd guide
           // in time, …", not "1st Image N, 2nd Image N, …".
-          const references = (isH3now ? clipRefsFor(i) : [])
+          const references = (isH3now ? clipRefsFor(p.at) : [])
             .map(im => {
               const file = refFileByKey.get(refKey(im))
               if (!file) return null
-              const atSeconds = shot ? shotAnchors(shot).find(a => a.refKey === refKey(im))?.atSeconds : undefined
+              const authored = shot ? shotAnchors(shot).find(a => a.refKey === refKey(im))?.atSeconds : undefined
+              const atSeconds = authored != null ? authored + (chain?.startSec || 0) : undefined
               const anchor = atSeconds != null ? { atSeconds, frameIdx: Math.round(atSeconds * 24) } : null
               return { file, role: im.role || '', preserve: im.preserve || '', ...(anchor ? { anchor } : {}) }
             })
@@ -2853,7 +2847,11 @@ export default function ScriptwriterPanel({
             promptFile: `prompts/clip-${pad(p.shotNumber || i + 1)}.txt`,
             promptText: p.text || '',
             mode: (references.length || (isH3now && refModManifestEntries(refMods, activeRefModIds).length)) ? 'Ref2VA' : 'T2VA',
-            durationSec: shot?.duration || (isH3now ? 7 : 4),
+            durationSec: chain ? clampChainSeconds(shot?.duration) : (shot?.duration || (isH3now ? 7 : 4)),
+            // The bridge generates `lengthFrames` and loads the previous latent only
+            // when `continues`; context/drop are what the open workflow must be set to.
+            ...(chain ? { chain: { continues: chain.continues, lengthFrames: chain.lengthFrames, contextFrames: chain.contextFrames, dropFrames: chain.dropFrames } } : {}),
+            ...(isH3now ? resolutionFields(aspectRes(aspectRatio), comfyCfg.megapixels) : {}),
             voices,
             loras: shot ? loraManifestEntries(loras, loraIdsForShot(shot), loraOverridesForShot(shot)) : [],
             refMods: (shot && isH3now) ? refModManifestEntries(refMods, activeRefModIds) : [],
@@ -2915,6 +2913,17 @@ export default function ScriptwriterPanel({
       ].filter(Boolean).join('\n'))
 
       const blob = await zip.generateAsync({ type: 'blob' })
+      if (send) {
+        setFilmSend({ state: 'sending' })
+        try {
+          await sendFilm(blob, comfyCfg.url)
+          setFilmSend({ state: 'done' })
+          setTimeout(() => setFilmSend(prev => (prev.state === 'done' ? { state: 'idle' } : prev)), 2500)
+        } catch (e) {
+          setFilmSend({ state: 'error', error: e.message })
+        }
+        return
+      }
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
@@ -2943,7 +2952,6 @@ export default function ScriptwriterPanel({
     const found = entityByKey(key)
     const isChar = found?.kind === 'character'
     const ck = `portrait:${key}`
-    const cs = comfyFrame.key === ck ? comfyFrame.state : 'idle'
     return (
       <div style={{ marginTop: 8, borderTop: '1px solid var(--pe-line-soft)', paddingTop: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -2988,8 +2996,12 @@ export default function ScriptwriterPanel({
                   rows={Math.max(3, Math.ceil(d.text.length / 80))}
                   style={{ width: '100%', boxSizing: 'border-box', background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '8px 10px', fontSize: 13, lineHeight: 1.6, color: 'var(--pe-accent-ink)', fontFamily: 'var(--pe-mono)', resize: 'vertical', outline: 'none' }} />
                 <div style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
-                  <button onClick={() => sendPortraitToComfy(key)} disabled={comfyFrame.state === 'sending'} style={ghostBtn}>
-                    {cs === 'sending' ? 'Sending…' : cs === 'done' ? '✓ Sent' : cs === 'error' ? '✕ Failed' : '→ ComfyUI'}
+                  <button onClick={() => {
+                    navigator.clipboard.writeText(d.text)
+                    setCopiedFrame(ck)
+                    setTimeout(() => setCopiedFrame(null), 2000)
+                  }} style={ghostBtn}>
+                    {copiedFrame === ck ? '✓' : 'Copy'}
                   </button>
                   <button onClick={() => openPickerKey(ck)} style={{ ...ghostBtn, ...(picker.key === ck ? { color: 'var(--pe-accent-ink)', borderColor: 'var(--pe-accent-line)' } : {}) }}>
                     ＋ Attach render
@@ -3223,6 +3235,9 @@ export default function ScriptwriterPanel({
                         style={btn(aspectRatio === r.id)}>{aspectParts(r).token}</button>
                     ))}
                   </div>
+                  {promptTarget === 'minimax_h3' && (
+                    <MegapixelsPicker value={comfyCfg.megapixels} onChange={v => setComfyCfg({ ...comfyCfg, megapixels: v })} preset={aspectRes(aspectRatio)} />
+                  )}
                 </div>
               </div>
               <p style={{ fontSize: 12.5, color: 'var(--pe-ink-3)', margin: '0 0 20px', lineHeight: 1.5, maxWidth: 560 }}>
@@ -3303,7 +3318,7 @@ export default function ScriptwriterPanel({
                   ))}
                 </div>
                 <div style={{ fontSize: 12.5, color: 'var(--pe-ink-3)', marginTop: 6 }}>
-                  Tight = longest clips (up to 15 s) that still respect H3's two-beat limit, with an automatic
+                  Tight = longest clips (up to {chainOn ? CHAIN_MAX_SECONDS : 15} s) that still respect H3's two-beat limit, with an automatic
                   merge pass. Standard = up to 12 s. Loose = no merging, more reaction &amp; insert clips.
                 </div>
               </div>
@@ -3535,6 +3550,22 @@ export default function ScriptwriterPanel({
                 9:16 for short-form &amp; social.
               </div>
               {promptTarget === 'minimax_h3' && (
+                <MegapixelsPicker value={comfyCfg.megapixels} onChange={v => setComfyCfg({ ...comfyCfg, megapixels: v })} preset={aspectRes(aspectRatio)} />
+              )}
+              {promptTarget === 'minimax_h3' && (
+                <div style={{ marginTop: 12 }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, color: 'var(--pe-ink)', cursor: phase === 'script' ? 'pointer' : 'default' }}>
+                    <input type="checkbox" checked={chained} disabled={phase !== 'script'} onChange={e => setChained(e.target.checked)} />
+                    Chain clips into one continuous video
+                  </label>
+                  <div style={{ fontSize: 12.5, color: 'var(--pe-ink-3)', marginTop: 6 }}>
+                    For a ComfyUI workflow with H3 Motion Context (e.g. H3_chain_boudoir_ref2va). Clips of one scene continue
+                    each other, a new scene or location cuts, and the bridge joins them into one film. Clips are
+                    capped at {CHAIN_MAX_SECONDS} s.
+                  </div>
+                </div>
+              )}
+              {promptTarget === 'minimax_h3' && (
                 <div style={{ marginTop: 12 }}>
                   <label style={lbl}>Pacing <span style={{ textTransform: 'none', letterSpacing: 0 }}>(how long clips run)</span></label>
                   {phase === 'script' ? (
@@ -3547,7 +3578,7 @@ export default function ScriptwriterPanel({
                     <div style={{ fontSize: 13.5, color: 'var(--pe-accent-ink)', fontWeight: 600 }}>{PACING_OPTIONS.find(p => p.id === pacing)?.label || 'Standard'}</div>
                   )}
                   <div style={{ fontSize: 12.5, color: 'var(--pe-ink-3)', marginTop: 6 }}>
-                    Tight = longest clips (up to 15 s) within H3's two-beat limit. Standard = up to 12 s. Loose = no merging, more reaction &amp; insert clips.
+                    Tight = longest clips (up to {chainOn ? CHAIN_MAX_SECONDS : 15} s) within H3's two-beat limit. Standard = up to 12 s. Loose = no merging, more reaction &amp; insert clips.
                     You can still insert or remove clips on the next screen.
                   </div>
                 </div>
@@ -3753,13 +3784,8 @@ export default function ScriptwriterPanel({
                 placeholder="http://127.0.0.1:8188"
                 style={{ ...field({ width: 200, fontSize: 13 }) }}
                 onFocus={focusBorder} onBlur={blurBorder} />
-              <input value={comfyCfg.slot}
-                onChange={e => setComfyCfg({ ...comfyCfg, slot: e.target.value })}
-                placeholder="default"
-                style={{ ...field({ width: 100, fontSize: 13 }) }}
-                onFocus={focusBorder} onBlur={blurBorder} />
               <span style={{ fontSize: 12.5, color: 'var(--pe-ink-3)' }}>
-                push slot for → ComfyUI · also the source for ＋ Attach image (needs --enable-cors-header)
+                source for ＋ Attach image (needs --enable-cors-header)
               </span>
             </div>
           )}
@@ -3768,7 +3794,7 @@ export default function ScriptwriterPanel({
           {isH3 && directorsCut.shots.length > 0 && (() => {
             const shots = directorsCut.shots
             const total = shots.reduce((a, s) => a + (Number(s.duration) || 0), 0)
-            const open = unpackableScenes(shots, { maxClip: packMaxFor(pacing) || 15 })
+            const open = unpackableScenes(shots, { maxClip: packLimit(packMaxFor(pacing) || 15) })
               .filter(r => r.reasons.length)
             return (
               <div style={{ ...card, fontSize: 12.5, lineHeight: 1.5, color: 'var(--pe-ink-3)', background: 'var(--pe-rail)', borderColor: 'var(--pe-line)' }}>
@@ -3921,7 +3947,7 @@ export default function ScriptwriterPanel({
               <div style={{ marginBottom: 10 }}>
                 <label style={lbl}>Duration</label>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {(isH3 ? H3_DURATIONS : LTX_DURATIONS).map(s => (
+                  {(isH3 ? H3_DURATIONS.filter(s => !chainOn || s <= CHAIN_MAX_SECONDS) : LTX_DURATIONS).map(s => (
                     <button key={s} onClick={() => updateShot(si, 'duration', s)}
                       style={btn(shot.duration === s || (!shot.duration && s === (isH3 ? 7 : 4)))}>
                       {s}s
@@ -3929,6 +3955,21 @@ export default function ScriptwriterPanel({
                   ))}
                 </div>
               </div>
+
+              {isH3 && chainOn && (() => {
+                const plan = chainPlan(directorsCut.shots, si)
+                return (
+                  <div style={{ marginBottom: 10 }}>
+                    <div style={{ fontSize: 12.5, color: 'var(--pe-ink-3)', marginBottom: 6 }}>
+                      {plan.continues ? '↪ Continues the previous clip' : '✂ Starts a new chain (clean cut)'}
+                      {` · generates ${plan.lengthFrames} frames (${plan.lengthSec} s)`}
+                    </div>
+                    <label style={lbl}>End state <span style={{ textTransform: 'none', letterSpacing: 0 }}>(where the next clip picks up)</span></label>
+                    <input value={shot.end_state || ''} onChange={e => updateShot(si, 'end_state', e.target.value)}
+                      style={field()} onFocus={focusBorder} onBlur={blurBorder} />
+                  </div>
+                )
+              })()}
 
               {/* H3: which references phase 3 will attach to this clip */}
               {isH3 && (() => {
@@ -4159,23 +4200,6 @@ export default function ScriptwriterPanel({
                               {copiedFrame === ck ? '✓' : 'Copy'}
                             </button>
                           )}
-                          {fp.text && !fp.loading && (() => {
-                            const cs = comfyFrame.key === ck ? comfyFrame.state : 'idle'
-                            return (
-                              <button onClick={() => sendFrameToComfy(si, fk)}
-                                disabled={comfyFrame.state === 'sending'}
-                                title={cs === 'error' ? comfyFrame.error
-                                  : `Pushes this ${FRAME_LABELS[fk].toLowerCase()} prompt to ComfyUI slot "${comfyCfg.slot || 'default'}" for the Prompt Enhancer Bridge nodes to read.`}
-                                style={{
-                                  padding: '4px 10px', borderRadius: 6, border: '1px solid var(--pe-line)',
-                                  background: cs === 'done' ? 'var(--pe-ok-bg)' : cs === 'error' ? 'var(--pe-danger-bg)' : 'var(--pe-surface)',
-                                  color: cs === 'done' ? 'var(--pe-ok)' : cs === 'error' ? 'var(--pe-danger)' : 'var(--pe-ink-3)',
-                                  fontSize: 13, cursor: comfyFrame.state === 'sending' ? 'wait' : 'pointer',
-                                }}>
-                                {cs === 'sending' ? 'Sending…' : cs === 'done' ? '✓ Sent' : cs === 'error' ? '✕ Failed' : '→ ComfyUI'}
-                              </button>
-                            )
-                          })()}
                           {fp.text && !fp.loading && (
                             <button onClick={() => openPicker(si, fk)}
                               title="Pick a rendered image from ComfyUI's recent outputs and attach it to this frame."
@@ -4305,14 +4329,25 @@ export default function ScriptwriterPanel({
                         style={{ padding: '5px 14px', borderRadius: 6, border: '1px solid var(--pe-line)', background: copiedAll ? 'var(--pe-ok-bg)' : 'var(--pe-surface)', color: copiedAll ? 'var(--pe-ok)' : 'var(--pe-ink-3)', fontSize: 13, cursor: 'pointer' }}>
                         {copiedAll ? '✓ Copied all' : 'Copy all'}
                       </button>
-                      <button onClick={exportBundle} disabled={exporting}
+                      {promptTarget === 'minimax_h3' && (
+                        <MegapixelsPicker value={comfyCfg.megapixels} onChange={v => setComfyCfg({ ...comfyCfg, megapixels: v })} compact />
+                      )}
+                      <button onClick={() => exportBundle()} disabled={exporting}
                         style={{ padding: '5px 14px', borderRadius: 6, border: '1px solid var(--pe-accent-line)', background: 'var(--pe-accent-bg)', color: 'var(--pe-accent-ink)', fontSize: 13, fontWeight: 600, cursor: exporting ? 'wait' : 'pointer' }}>
                         {exporting ? 'Zipping…' : '⬇ Export ZIP'}
+                      </button>
+                      <button onClick={() => exportBundle({ send: true })} disabled={exporting}
+                        title={filmSend.state === 'error' ? filmSend.error : 'Sends all clips to your open ComfyUI tab, which fills the loaded workflow and queues them.'}
+                        style={{ padding: '5px 14px', borderRadius: 6, border: '1px solid var(--pe-accent-line)', background: 'var(--pe-surface)', color: filmSend.state === 'error' ? 'var(--pe-danger)' : 'var(--pe-accent-ink)', fontSize: 13, fontWeight: 600, cursor: exporting ? 'wait' : 'pointer' }}>
+                        {filmSend.state === 'sending' ? 'Sending…' : filmSend.state === 'done' ? '✓ Sent to ComfyUI' : filmSend.state === 'error' ? '✕ Failed' : '→ ComfyUI (all clips)'}
                       </button>
                     </>
                   )}
                 </div>
               </div>
+              {filmSend.state === 'error' && (
+                <div style={{ fontSize: 13, color: 'var(--pe-danger)', textAlign: 'right', marginBottom: 12 }}>→ ComfyUI: {filmSend.error}</div>
+              )}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                 {finalPrompts.map((p, i) => {
                   const expanded = expandedPrompts.has(i) || p.loading || !!p.error
@@ -4378,6 +4413,12 @@ export default function ScriptwriterPanel({
                         style={{ width: '100%', boxSizing: 'border-box', background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 10, padding: '18px 20px', fontSize: 13.5, lineHeight: 1.8, color: 'var(--pe-ink)', whiteSpace: 'pre-wrap', fontFamily: 'var(--pe-mono)', resize: 'vertical', outline: 'none', transition: 'border-color 0.15s' }}
                         onFocus={focusBorder} onBlur={blurBorder} />
                     )}
+                    {p.text && !p.loading && directorsCut?.shots?.[i]
+                      && chainPlanStale(p.chain, chainOn ? chainPlan(directorsCut.shots, i) : null) && (
+                      <div style={{ fontSize: 12.5, color: 'var(--pe-danger)', marginTop: 6 }}>
+                        Written for a different chain position or length — ✦ Rewrite this clip.
+                      </div>
+                    )}
                     {isH3 && p.text && !p.loading && directorsCut?.shots?.[i] && (() => {
                       const shot = directorsCut.shots[i]
                       const scene = script?.scenes?.find(s => String(s.id) === String(shot.scene_id))
@@ -4388,7 +4429,7 @@ export default function ScriptwriterPanel({
                       // references present -> Ref2VA, none -> T2VA).
                       const virtualRefs = virtualRefsFor(refs)
                       const mode = p.h3Mode || ((refs.length || virtualRefs.length) ? 'Ref2VA' : 'T2VA')
-                      return <H3SyntaxBadge text={p.text} mode={mode} refImages={[...refs, ...virtualRefs.filter(l => l.tag === 'Subject').map(l => ({ role: l.role }))]} anchors={activeAnchorsForRefs(shot, refs)} />
+                      return <H3SyntaxBadge text={p.text} mode={mode} refImages={[...refs, ...virtualRefs.filter(l => l.tag === 'Subject').map(l => ({ role: l.role }))]} anchors={activeAnchorsForRefs(shot, refs).map(a => ({ ...a, atSeconds: a.atSeconds + (p.chain?.startSec || 0) }))} />
                     })()}
                     </>}
                   </div>

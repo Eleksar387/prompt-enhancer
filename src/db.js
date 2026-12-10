@@ -171,6 +171,35 @@ export function deleteVoiceLibraryItem(id) {
   return apiFetch(`/voice-library/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
+// ── video library ──────────────────────────────────────────────────────────
+// Reference clips kept for reuse ("Reuse video").
+export function listVideoLibrary() {
+  return apiFetch('/video-library')
+}
+
+export function addVideoLibraryItem(item) {
+  return apiFetch(`/video-library/${encodeURIComponent(item.id)}`, {
+    method: 'PUT', body: JSON.stringify(item),
+  })
+}
+
+export function deleteVideoLibraryItem(id) {
+  return apiFetch(`/video-library/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+// ── films (src/filmChain.js) ───────────────────────────────────────────────
+export function listFilms() {
+  return apiFetch('/films')
+}
+
+export function putFilm(film) {
+  return apiFetch(`/films/${encodeURIComponent(film.id)}`, { method: 'PUT', body: JSON.stringify(film) })
+}
+
+export function deleteFilm(id) {
+  return apiFetch(`/films/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
 // ── projects (was localStorage — now async) ────────────────────────────────
 export async function loadProjects() {
   try { return await apiFetch('/projects') } catch { return [] }
