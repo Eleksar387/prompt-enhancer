@@ -15,6 +15,7 @@ export function loadCfg() {
     || (envKey.startsWith('sk-ant-') ? 'https://api.anthropic.com/v1' : '')
     || (envKey.startsWith('xai-')    ? 'https://api.x.ai/v1'          : '')
     || (envKey.startsWith('sk-or-')  ? 'https://openrouter.ai/api/v1' : '')
+    || (envKey.startsWith('ou-')     ? 'https://api.openuncensored.com/v1' : '')
   return {
     ...cfgStore.load(),
     ...(envKey      ? { apiKey: envKey }      : {}),
@@ -36,6 +37,7 @@ function toOpenAIContent(userContent) {
 export const isAnthropic = (base) => (base || '').includes('anthropic.com')
 export const isGrok = (base) => (base || '').includes('api.x.ai')
 export const isOpenRouter = (base) => (base || '').includes('openrouter.ai')
+export const isOpenUncensored = (base) => (base || '').includes('openuncensored.com')
 // llama.cpp's `llama-server` — a local OpenAI-compatible server, default port 8080. Recognized by
 // that port on localhost; any other port still works as a generic local base.
 export const isLlamaCpp = (base) => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]):8080(\/|$)/i.test(base || '')
@@ -46,26 +48,40 @@ export const isLlamaCpp = (base) => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]
 export const isLangdock = (base) => (base || '').includes('/langdock') || (base || '').includes('langdock.com')
 // Which provider slot a base URL belongs to — keys the per-provider API key store (cfg.apiKeys).
 export const providerOf = (base) =>
-  isAnthropic(base) ? 'anthropic' : isGrok(base) ? 'grok' : isOpenRouter(base) ? 'openrouter' : isLangdock(base) ? 'langdock' : isLlamaCpp(base) ? 'llamacpp' : 'other'
+  isAnthropic(base) ? 'anthropic' : isGrok(base) ? 'grok' : isOpenRouter(base) ? 'openrouter' : isOpenUncensored(base) ? 'openuncensored' : isLangdock(base) ? 'langdock' : isLlamaCpp(base) ? 'llamacpp' : 'other'
 // Any hosted provider — as opposed to a local/self-hosted Ollama-compatible server.
-export const isCloud = (base) => isAnthropic(base) || isGrok(base) || isOpenRouter(base) || isLangdock(base)
+export const isCloud = (base) => isAnthropic(base) || isGrok(base) || isOpenRouter(base) || isOpenUncensored(base) || isLangdock(base)
 
 // A base URL copied from Langdock's own docs (https://api.langdock.com/openai/<region>/v1) is an
 // absolute cross-origin URL the browser can never reach directly (no CORS there) — rewrite it to
 // the same-origin proxied path the dev/preview server actually forwards.
-const normalizeBase = (base) => (base || '').replace(/^https?:\/\/api\.langdock\.com/, '/langdock')
+// OpenUncensored has one API address; a typed one missing `/v1`, or the full /chat/completions
+// URL from their curl example, answers 404, so any address on their domain maps to it.
+const normalizeBase = (base) => isOpenUncensored(base)
+  ? 'https://api.openuncensored.com/v1'
+  : (base || '').replace(/^https?:\/\/api\.langdock\.com/, '/langdock')
+
+// A pasted key often carries invisible characters, which are dropped. Anything else outside
+// printable ASCII (the `…` of a shortened, masked key) can't go in a header, and fetch's own
+// error for it doesn't mention the key.
+function cleanKey(raw) {
+  const key = (raw || '').replace(/[\s​-‍⁠﻿]/g, '')
+  if (/[^\x21-\x7e]/.test(key)) throw new Error('The API key contains a character that cannot be sent, such as the "…" of a shortened key. Copy the full key again.')
+  return key
+}
 
 export function authHeaders(cfg) {
-  if (!cfg.apiKey) return {}
+  const apiKey = cleanKey(cfg.apiKey)
+  if (!apiKey) return {}
   if (isAnthropic(cfg.base)) {
     return {
-      'x-api-key': cfg.apiKey,
+      'x-api-key': apiKey,
       'anthropic-version': '2023-06-01',
       'anthropic-dangerous-direct-browser-access': 'true',
     }
   }
-  // Grok (xAI), OpenRouter, Langdock, Ollama and llama.cpp all speak plain OpenAI-style bearer auth.
-  return { 'Authorization': `Bearer ${cfg.apiKey}` }
+  // Grok (xAI), OpenRouter, OpenUncensored, Langdock, Ollama and llama.cpp all speak plain OpenAI-style bearer auth.
+  return { 'Authorization': `Bearer ${apiKey}` }
 }
 
 function stripThinking(text) {
@@ -109,7 +125,7 @@ export async function callOllama(model, userContent, system, cfg, temperature, o
   try {
     res = await doFetch(true, baseMaxTokens)
   } catch (e) {
-    const label = isAnthropic(cfg.base) ? 'api.anthropic.com' : isGrok(cfg.base) ? 'api.x.ai' : isOpenRouter(cfg.base) ? 'openrouter.ai' : isLangdock(cfg.base) ? 'api.langdock.com' : base
+    const label = isAnthropic(cfg.base) ? 'api.anthropic.com' : isGrok(cfg.base) ? 'api.x.ai' : isOpenRouter(cfg.base) ? 'openrouter.ai' : isOpenUncensored(cfg.base) ? 'api.openuncensored.com' : isLangdock(cfg.base) ? 'api.langdock.com' : base
     throw new Error(`Network error reaching ${label}. ${isCloud(cfg.base) ? 'Check your internet connection.' : isLlamaCpp(cfg.base) ? 'Is llama-server running (default port 8080)?' : 'Is Ollama running and is OLLAMA_ORIGINS set?'} (${e.message})`)
   }
   // Some newer Claude models reject a custom temperature outright; retry once without it.
@@ -458,13 +474,17 @@ export async function generateVideo(prompt, cfg, opts = {}) {
 export async function fetchModels(cfg) {
   const base = normalizeBase(cfg.base).replace(/\/+$/, '')
   const res = await fetch(`${base}/models`, { headers: authHeaders(cfg) })
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  if (!res.ok) throw new Error(`HTTP ${res.status} from ${base}/models`)
   const data = await res.json()
-  return (data.data || []).map(m => m.id).filter(Boolean)
+  // OpenUncensored lists models that are currently down with `available: false`.
+  return (data.data || []).filter(m => m.available !== false).map(m => m.id).filter(Boolean)
 }
 
 // Anchored to start-of-string OR right after a provider-prefix slash, so these also match
 // OpenRouter's `<provider>/<model>` ids (e.g. `x-ai/grok-4`, `anthropic/claude-sonnet-4-6`).
+// OpenUncensored's ids match none of the rules below; this one reads images too.
+const OU_DEFAULT = 'deepseek-v4.1-flash-1017-uncensored'
+
 export const pickWriter = (ids) =>
   ids.find(id => /claude-sonnet/i.test(id))
   || ids.find(id => /claude-opus/i.test(id))
@@ -473,6 +493,7 @@ export const pickWriter = (ids) =>
   || ids.find(id => /(^|\/)grok-3/i.test(id))
   || ids.find(id => /(^|\/)grok/i.test(id))
   || ['mistral-nemo:latest', 'mistral-nemo'].find(p => ids.includes(p))
+  || ids.find(id => id === OU_DEFAULT)
   || ids.find(id => !/embed|bge-m3|:vl|qwen.*vl|vision|llava|minicpm|image/i.test(id))
   || ids[0] || ''
 
@@ -482,5 +503,6 @@ export const pickVision = (ids) =>
   || ids.find(id => /(^|\/)grok-4/i.test(id))
   || ids.find(id => /grok.*vision/i.test(id) && !/image/i.test(id))
   || ['qwen2.5vl:7b', 'qwen2.5vl'].find(p => ids.includes(p))
+  || ids.find(id => id === OU_DEFAULT)
   || ids.find(id => /vl|vision|llava|minicpm|gemma3/i.test(id) && !/image/i.test(id))
   || ids[0] || ''

@@ -1,11 +1,12 @@
 import { useState, memo } from 'react'
-import { isAnthropic, isGrok, isOpenRouter, isLlamaCpp, isLangdock, providerOf } from '../api'
+import { isAnthropic, isGrok, isOpenRouter, isOpenUncensored, isLlamaCpp, isLangdock, providerOf } from '../api'
 import { notifySupported, notifyEnabled, setNotifyEnabled, requestNotifyPermission } from '../notify'
 
 const OLLAMA_BASE = 'http://localhost:11434/v1'
 const ANTHROPIC_BASE = 'https://api.anthropic.com/v1'
 const GROK_BASE = 'https://api.x.ai/v1'
 const OPENROUTER_BASE = 'https://openrouter.ai/api/v1'
+const OPENUNCENSORED_BASE = 'https://api.openuncensored.com/v1'
 const LLAMACPP_BASE = 'http://localhost:8080/v1'
 // Langdock has no browser CORS support — this must stay the relative, proxied path
 // (vite.config.js's /langdock entry), never the absolute api.langdock.com URL.
@@ -55,10 +56,11 @@ function ConfigBar({ cfg, setCfg, models, modelStatus, reloadModels, onClearCapt
   const anthropic = isAnthropic(cfg.base)
   const grok = isGrok(cfg.base)
   const openrouter = isOpenRouter(cfg.base)
+  const openuncensored = isOpenUncensored(cfg.base)
   const llamacpp = isLlamaCpp(cfg.base)
   const langdock = isLangdock(cfg.base)
-  const cloud = anthropic || grok || openrouter || langdock
-  const providerLabel = anthropic ? 'Anthropic API' : grok ? 'Grok API' : openrouter ? 'OpenRouter' : langdock ? 'Langdock' : llamacpp ? 'llama.cpp' : cfg.base
+  const cloud = anthropic || grok || openrouter || openuncensored || langdock
+  const providerLabel = anthropic ? 'Anthropic API' : grok ? 'Grok API' : openrouter ? 'OpenRouter' : openuncensored ? 'OpenUncensored' : langdock ? 'Langdock' : llamacpp ? 'llama.cpp' : cfg.base
 
   const statusText = modelStatus.loading
     ? 'connecting…'
@@ -98,6 +100,9 @@ function ConfigBar({ cfg, setCfg, models, modelStatus, reloadModels, onClearCapt
               <button style={presetBtn(openrouter)} onClick={() => switchProvider(OPENROUTER_BASE)}>
                 OpenRouter
               </button>
+              <button style={presetBtn(openuncensored)} onClick={() => switchProvider(OPENUNCENSORED_BASE)}>
+                OpenUncensored
+              </button>
               <button style={presetBtn(langdock)} onClick={() => switchProvider(LANGDOCK_BASE)}>
                 Langdock
               </button>
@@ -136,6 +141,14 @@ function ConfigBar({ cfg, setCfg, models, modelStatus, reloadModels, onClearCapt
                   <span style={{ color: 'var(--pe-accent-ink)' }}>openai/gpt-4o</span>,{' '}
                   <span style={{ color: 'var(--pe-accent-ink)' }}>google/gemini-2.5-flash</span>.
                 </>
+              ) : openuncensored ? (
+                <>
+                  OpenUncensored's OpenAI-compatible endpoint — use your{' '}
+                  <span style={{ color: 'var(--pe-accent-ink)' }}>OpenUncensored API key</span> below.
+                  Model ids are plain, e.g.{' '}
+                  <span style={{ color: 'var(--pe-accent-ink)' }}>deepseek-v4.1-flash-1017-uncensored</span>.
+                  Not every model reads images; pick one that does as the Vision model.
+                </>
               ) : llamacpp ? (
                 <>
                   llama.cpp's <span style={{ color: 'var(--pe-accent-ink)' }}>llama-server</span> at{' '}
@@ -170,13 +183,26 @@ function ConfigBar({ cfg, setCfg, models, modelStatus, reloadModels, onClearCapt
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <div style={{ flex: '1 1 220px' }}>
-              <label style={lbl}>{anthropic ? 'Anthropic API key' : grok ? 'xAI API key' : openrouter ? 'OpenRouter API key' : langdock ? 'Langdock API key' : llamacpp ? 'API key (only if started with --api-key)' : 'API key (Open WebUI / remote only)'}</label>
+              <label style={lbl}>{anthropic ? 'Anthropic API key' : grok ? 'xAI API key' : openrouter ? 'OpenRouter API key' : openuncensored ? 'OpenUncensored API key' : langdock ? 'Langdock API key' : llamacpp ? 'API key (only if started with --api-key)' : 'API key (Open WebUI / remote only)'}</label>
               <input
                 style={inputStyle} value={cfg.apiKey}
                 onChange={e => setKey(e.target.value)}
-                placeholder={anthropic ? 'sk-ant-…' : grok ? 'xai-…' : openrouter ? 'sk-or-v1-…' : langdock ? 'your Langdock API key' : 'leave blank for a local server'}
+                placeholder={anthropic ? 'sk-ant-…' : grok ? 'xai-…' : openrouter ? 'sk-or-v1-…' : openuncensored ? 'ou-cus_…' : langdock ? 'your Langdock API key' : 'leave blank for a local server'}
                 type="password" spellCheck={false}
+                // a browser password manager must not put a saved password in here
+                autoComplete="new-password"
               />
+              {/* The field is masked, so show enough to compare with the key you meant to paste. */}
+              {(cfg.apiKey || '').length >= 12 && (
+                <div style={{ fontSize: 12.5, color: 'var(--pe-ink-3)', marginTop: 4 }}>
+                  In use: {cfg.apiKey.slice(0, 7)}…{cfg.apiKey.slice(-4)} · {cfg.apiKey.length} characters
+                </div>
+              )}
+              {openuncensored && cfg.apiKey && !cfg.apiKey.trim().startsWith('ou-') && (
+                <div style={{ fontSize: 12.5, color: 'var(--pe-warn)', marginTop: 4 }}>
+                  This is not an OpenUncensored key (they start with ou-).
+                </div>
+              )}
             </div>
             <div style={{ width: 130 }}>
               <label style={lbl}>Writer temp</label>
@@ -307,6 +333,7 @@ function ConfigBar({ cfg, setCfg, models, modelStatus, reloadModels, onClearCapt
                 : llamacpp
                 ? 'Couldn\'t reach llama-server at this URL. Is it running? Start it with e.g. `llama-server -m model.gguf -c 16384 --port 8080` (if you used another port, set it in the Base URL above). You can still type model names manually below.'
                 : 'Couldn\'t list models. Most common cause: CORS. Set OLLAMA_ORIGINS=* and restart Ollama. You can still type model names manually below.'}
+              {modelStatus.error && <div style={{ marginTop: 4, overflowWrap: 'anywhere' }}>Error: {modelStatus.error}</div>}
             </div>
           )}
         </div>

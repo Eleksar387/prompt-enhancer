@@ -59,6 +59,9 @@ export const modelProvider = (m) => {
   // an Ollama tag never contains a slash. Checked after the GGUF test above, since an
   // `org/repo-GGUF:quant` id also contains a slash.
   if (s.includes('/')) return 'OpenRouter'
+  // OpenUncensored ids are plain and untagged (an Ollama tag carries `:`). Keyword match, so
+  // its ids without one of these words (e.g. `hermes-4-405b`) still read as Ollama.
+  if (!s.includes(':') && /uncensored|abliterated|heretic|derestricted/.test(s)) return 'OpenUncensored'
   return 'Ollama'
 }
 

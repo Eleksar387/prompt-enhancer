@@ -19,7 +19,7 @@ History, the vision-caption cache, and the project list persist in a **local Nod
 
 ## Backend configuration
 
-The app supports five backends, configured via `.env` or the ⚙ Backend panel in the UI:
+The app supports six hosted or local backends, configured via `.env` or the ⚙ Backend panel in the UI:
 
 **Anthropic Claude API** (recommended — set in `.env`):
 ```
@@ -43,13 +43,15 @@ An `xai-` key automatically sets the base URL to `https://api.x.ai/v1`. xAI's en
 
 **OpenRouter**: the ⚙ Backend **OpenRouter** preset sets `https://openrouter.ai/api/v1`; an `sk-or-` key in `.env` derives that base automatically. `isOpenRouter(base)` (`src/api.js`) is a cloud provider (`isCloud` true, so no Ollama `format`), plain `Authorization: Bearer`, own key slot `openrouter` in `cfg.apiKeys`. Model ids are provider-prefixed (`anthropic/claude-sonnet-4-6`); `modelProvider()` labels any other slash id "OpenRouter". No image/video render endpoints in this app. (It was removed by mistake during the llama.cpp work and restored 2026-11-22.)
 
+**OpenUncensored**: the ⚙ Backend **OpenUncensored** preset sets `https://api.openuncensored.com/v1`; an `ou-` key in `.env` derives it. `isOpenUncensored(base)` is a cloud provider with plain `Authorization: Bearer`, own key slot `openuncensored`, and CORS `*` (called directly, no Vite proxy). Model ids are plain; `pickWriter`/`pickVision` default to `deepseek-v4.1-flash-1017-uncensored` (reads images — many listed models are text-only). `fetchModels` drops entries marked `available: false`. `normalizeBase()` maps any `openuncensored.com` address to the API one (a missing `/v1` or a pasted `/chat/completions` URL answers 404). `modelProvider()` recognises these ids only by keyword (uncensored/abliterated/heretic/derestricted, no `:` or `/`). `test/openUncensored.test.js`.
+
 **Unload after generation (local Ollama only).** ⚙ Backend checkbox `cfg.unloadAfter` (default off, hidden for cloud bases). `unloadOllamaModels(cfg)` / `unloadAfterRun(cfg)` (`src/api.js`) use Ollama's *native* API — `GET {origin}/api/ps`, then `POST {origin}/api/generate {model, keep_alive: 0}` per loaded model (origin = base minus `/v1`; the OpenAI-compatible `/v1` surface ignores `keep_alive`). Best-effort, never throws. It fires **once per finished run** (next to the `notifyDone` hooks in `App.jsx` `runWriterCall` / `describeImage` and `ScriptwriterPanel` phases), never per `callOllama` — parallel variants/clips and the vision→writer handoff would otherwise thrash. `processAllQueue` and Full Auto suppress per-run unloads (`setUnloadQuiet`) and unload once at the end. It evicts *every* loaded Ollama model, not just this app's. `test/unloadOllama.test.js`.
 
 **Writer top_p (optional).** ⚙ Backend "Writer top_p" (`cfg.topP`, 0–1) is sent as `top_p` by `callOllama` next to `temperature`. Blank/unset = not sent (provider default). If a provider rejects it (e.g. Claude models that disallow temperature + top_p together), `callOllama` retries once without it. `test/callOllamaTopP.test.js`.
 
 **Gemini image rendering (optional, any backend)**: set a `cfg.geminiKey` (an `AIza…` key) in the ⚙ Backend panel — *not* via `.env`. This is decoupled from the backend/base URL: it only powers the 🎨 Render button (text-to-image + image editing via `generateImagesGemini`, model `cfg.geminiImageModel`, default `gemini-2.5-flash-image`). The key is sent only to `generativelanguage.googleapis.com` with an `x-goog-api-key` header (CORS-allow-listed there, so it works from the browser).
 
-**One key per provider.** `cfg.apiKey` is the active key everything reads, but `ConfigBar` also keeps `cfg.apiKeys` (`{ anthropic, grok, openrouter, langdock, llamacpp, other }`, slot from `providerOf(cfg.base)` in `src/api.js`): a provider preset button stashes the current key under the provider being left and loads the saved one for the target, and typing in the key box writes both. Without this, switching presets left the previous provider's key in place and auth failed. Model lists (Writer/Vision in `App.jsx`, `AdaptPanel`) render through `src/components/ModelSelect.jsx`, a `<select>` with a substring filter box once there are more than 8 models.
+**One key per provider.** `cfg.apiKey` is the active key everything reads, but `ConfigBar` also keeps `cfg.apiKeys` (`{ anthropic, grok, openrouter, openuncensored, langdock, llamacpp, other }`, slot from `providerOf(cfg.base)` in `src/api.js`): a provider preset button stashes the current key under the provider being left and loads the saved one for the target, and typing in the key box writes both. Without this, switching presets left the previous provider's key in place and auth failed. Model lists (Writer/Vision in `App.jsx`, `AdaptPanel`) render through `src/components/ModelSelect.jsx`, a `<select>` with a substring filter box once there are more than 8 models.
 
 `.env` values override localStorage on every page load. `VITE_API_BASE` can override the base URL explicitly. The `.env` file is gitignored.
 
@@ -60,7 +62,7 @@ Anthropic's API requires three headers for browser (CORS) access, sent automatic
 - `anthropic-version: 2023-06-01`
 - `anthropic-dangerous-direct-browser-access: true`
 
-Grok (xAI), Langdock, Ollama, and llama.cpp all use `Authorization: Bearer <key>`. The `authHeaders(cfg)` function in `api.js` selects the right set based on `isAnthropic(cfg.base)`. `isGrok(cfg.base)` (base contains `api.x.ai`), `isLangdock(cfg.base)` (base is the proxied `/langdock` path or the absolute `langdock.com` URL) are used for UI labeling/placeholders and to gate provider-specific request quirks/features. Do **not** add `format: 'json'` to requests when using Anthropic, Grok, or Langdock — it is Ollama-specific and is already gated in `callOllama` (all four cloud providers are excluded via the internal `isCloud` check).
+Grok (xAI), OpenRouter, OpenUncensored, Langdock, Ollama, and llama.cpp all use `Authorization: Bearer <key>`. The `authHeaders(cfg)` function in `api.js` selects the right set based on `isAnthropic(cfg.base)`. `isGrok(cfg.base)` (base contains `api.x.ai`), `isLangdock(cfg.base)` (base is the proxied `/langdock` path or the absolute `langdock.com` URL) are used for UI labeling/placeholders and to gate provider-specific request quirks/features. Do **not** add `format: 'json'` to requests when using Anthropic, Grok, or Langdock — it is Ollama-specific and is already gated in `callOllama` (all cloud providers are excluded via the internal `isCloud` check).
 
 ## Architecture
 
