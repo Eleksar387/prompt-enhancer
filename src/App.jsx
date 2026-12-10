@@ -35,7 +35,7 @@ import ConfigBar from './components/ConfigBar'
 import ModelSelect from './components/ModelSelect'
 import ImagePanel from './components/ImagePanel'
 import HistoryImageGallery from './components/HistoryImageGallery'
-import ScriptwriterPanel from './components/ScriptwriterPanel'
+import LazyScriptwriter from './components/LazyScriptwriter'
 import MinimaxRefPanel from './components/MinimaxRefPanel'
 import ImageRefsPanel from './components/ImageRefsPanel'
 import AdaptPanel from './components/AdaptPanel'
@@ -2666,7 +2666,7 @@ export default function App() {
           results half lands in the same column as the History panel below,
           instead of both halves being nested inside one column-2 wrapper. */}
       {scriptwriterMode ? (
-        <ScriptwriterPanel
+        <LazyScriptwriter
           key={scriptwriterKey}
           cfg={cfg}
           writerModel={effectiveWriter}

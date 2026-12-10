@@ -87,6 +87,7 @@ React 18 + Vite. Source is split across `src/`:
 | `src/directorExport.js` / `src/directorShots.js` | Pure builders for the MiniMax H3 Director node's `timeline_data` (`buildSingleDirectorTimeline`, `buildDirectorTimeline`, `attachAnchorsToSegments`) and the generated-prompt parser/cleaner (`parseH3Sections`, `splitShots`, `cleanShotText`) — see "MiniMax H3 Director export" |
 | `src/notify.js` | Opt-in browser notification when a generation finishes while the tab is in the background — see "Completion notifications" |
 | `src/components/ScriptwriterPanel.jsx` | 3-phase scriptwriter pipeline — H3-first; cast/location bible, cast-portrait references, Ref2VA per-clip output (see below) |
+| `src/components/LazyScriptwriter.jsx` | What `App.jsx` renders for the Scriptwriter: `ScriptwriterPanel` as its own chunk, loaded on first open, with a loading note and an error boundary. Don't import `ScriptwriterPanel` statically from app code, or it lands back in the main bundle |
 | `src/components/ScriptwriterRefImages.jsx` | Scriptwriter reference-image uploader — per-image note, link type (character/wardrobe/location/style/prop), link target, and H3 role/preservation |
 | `src/App.jsx` | Main component — all UI state, the two-stage pipeline, admin mode, history |
 
