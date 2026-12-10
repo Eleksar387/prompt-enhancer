@@ -8,7 +8,6 @@ import { blobUrlToBase64, imageHash } from '../utils'
 import VideoLibraryGallery from './VideoLibraryGallery'
 import { addSlot } from './Modal'
 
-const field = { padding: '5px 8px', borderRadius: 6, border: '1px solid var(--pe-line)', background: 'var(--pe-surface)', color: 'var(--pe-ink)', fontSize: 13 }
 
 // The saved full description of this clip. `previous` is the
 // text before the last save, for undo.
@@ -25,12 +24,12 @@ function SavedDescription({ stored, draft, setDraft, onSave }) {
       <div style={{ fontSize: 13, color: 'var(--pe-ink-3)', marginBottom: 4 }}>
         Saved description of the whole clip — used instead of asking the vision model again. Filled in by the first run; edit and save to change it.
       </div>
-      <textarea style={{ ...field, width: '100%', boxSizing: 'border-box', minHeight: 130, resize: 'vertical', fontFamily: 'inherit' }}
+      <textarea className="field" style={{ minHeight: 130, fontFamily: 'inherit' }}
         aria-label="Saved video description" value={draft} onChange={e => setDraft(e.target.value)} placeholder="— not described yet — (MOTION: / CAMERA: / CUTS: / APPEARANCE: / SETTING:)" />
       <div style={{ display: 'flex', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
-        <button type="button" className="btn-plain" disabled={draft.trim() === stored} onClick={() => save(draft.trim())}>Save description</button>
-        {stored && <button type="button" className="btn-plain" title="Clears it, so the next run asks the vision model" onClick={() => save('')}>Describe again</button>}
-        {previous !== undefined && <button type="button" className="btn-plain" onClick={() => save(previous)}>↶ Undo description change</button>}
+        <button type="button" className="btn" disabled={draft.trim() === stored} onClick={() => save(draft.trim())}>Save description</button>
+        {stored && <button type="button" className="btn" title="Clears it, so the next run asks the vision model" onClick={() => save('')}>Describe again</button>}
+        {previous !== undefined && <button type="button" className="btn" onClick={() => save(previous)}>↶ Undo description change</button>}
       </div>
       {error && <div style={{ fontSize: 13, color: 'var(--pe-danger)', marginTop: 4 }}>{error}</div>}
     </div>
@@ -99,18 +98,18 @@ export default function RefVideoBlock({ video, onChange, manualMode = false, lib
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 14px', background: 'var(--pe-surface)', border: '1px solid var(--pe-accent-line)', borderRadius: 8 }}>
           <div className="row-center">
             <div className="note-grow">Video 1 · {video.fileName} · {Number(video.duration).toFixed(1)} s</div>
-            <button type="button" className="btn-plain" onClick={() => inputRef.current?.click()}>Replace</button>
-            <button type="button" className="btn-plain" style={{ border: '1px solid var(--pe-danger-line)', background: 'var(--pe-danger-bg)', color: 'var(--pe-danger)' }} onClick={() => swap(null)}>Remove</button>
+            <button type="button" className="btn" onClick={() => inputRef.current?.click()}>Replace</button>
+            <button type="button" className="btn" style={{ border: '1px solid var(--pe-danger-line)', background: 'var(--pe-danger-bg)', color: 'var(--pe-danger)' }} onClick={() => swap(null)}>Remove</button>
           </div>
           <video key={hash} controls muted preload="metadata" src={`data:${video.mediaType};base64,${video.base64}`} style={{ width: '100%', maxHeight: 240, borderRadius: 6, background: '#000' }} />
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 13, color: 'var(--pe-ink-3)' }}>
             <label>Take from video{' '}
-              <select style={field} value={video.take} onChange={e => patch({ take: e.target.value })}>
+              <select className="field field-auto" value={video.take} onChange={e => patch({ take: e.target.value })}>
                 {REF_VIDEO_TAKES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
               </select>
             </label>
             <label>Preservation{' '}
-              <select style={field} value={video.preserve} onChange={e => patch({ preserve: e.target.value })}>
+              <select className="field field-auto" value={video.preserve} onChange={e => patch({ preserve: e.target.value })}>
                 {MINIMAX_H3_PRESERVE_OPTIONS.map(p => <option key={p.id} value={p.id} title={p.hint}>{p.label}</option>)}
               </select>
             </label>
@@ -123,7 +122,7 @@ export default function RefVideoBlock({ video, onChange, manualMode = false, lib
               </label>
             ))}
           </div>
-          <input style={{ ...field, width: '100%', boxSizing: 'border-box' }} value={video.note} aria-label="Video note"
+          <input className="field" value={video.note} aria-label="Video note"
             onChange={e => patch({ note: e.target.value })} placeholder='Note (optional) — e.g. "same walk, but on a beach"' />
           {library && (
             <>
@@ -133,7 +132,7 @@ export default function RefVideoBlock({ video, onChange, manualMode = false, lib
                 ? <div className="note"><strong>Sent to the writer:</strong> {sent}</div>
                 : <div style={{ fontSize: 13, color: 'var(--pe-warn)' }}>⚠ {REF_VIDEO_UNSPLIT_MESSAGE}</div>)}
               <div>
-                <button type="button" className="btn-plain" disabled={kept} onClick={keep}>{kept ? '✓ In library' : '💾 Save video + description'}</button>
+                <button type="button" className="btn" disabled={kept} onClick={keep}>{kept ? '✓ In library' : '💾 Save video + description'}</button>
               </div>
             </>
           )}
@@ -141,7 +140,7 @@ export default function RefVideoBlock({ video, onChange, manualMode = false, lib
         </div>
           )}
           {previous !== undefined && (
-            <button type="button" className="btn-plain" style={{ marginTop: 6 }} onClick={() => swap(previous)}>↶ Undo video change</button>
+            <button type="button" className="btn" style={{ marginTop: 6 }} onClick={() => swap(previous)}>↶ Undo video change</button>
           )}
           {error && <div className="error-line">{error}</div>}
         </div>

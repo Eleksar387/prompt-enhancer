@@ -9,21 +9,6 @@ const lbl = {
   letterSpacing: '0.5px', display: 'block', marginBottom: 6,
 }
 
-const noteInput = {
-  width: '100%', boxSizing: 'border-box', background: 'var(--pe-surface)',
-  border: '1px solid var(--pe-line)', borderRadius: 6, padding: '7px 9px',
-  color: 'var(--pe-ink)', fontSize: 13, outline: 'none', fontFamily: 'inherit',
-}
-const capArea = {
-  ...noteInput, lineHeight: 1.6, resize: 'vertical', color: 'var(--pe-accent-ink)',
-  fontFamily: 'var(--pe-mono)', fontSize: 12.5,
-}
-const describeBtn = (disabled) => ({
-  padding: '6px 14px', borderRadius: 6, border: '1px solid var(--pe-accent-line)',
-  background: disabled ? 'var(--pe-line)' : 'var(--pe-accent-bg)',
-  color: disabled ? 'var(--pe-ink-3)' : 'var(--pe-accent-ink)',
-  fontSize: 13, fontWeight: 600, cursor: disabled ? 'not-allowed' : 'pointer',
-})
 
 export default function ScriptwriterRefImages({
   images, editable, status, busy, max,
@@ -126,7 +111,7 @@ export default function ScriptwriterRefImages({
             </div>
             <div style={{ marginBottom: 8 }}>
               <label style={{ fontSize: 13, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 4 }}>Note <span className="label-aside">(optional)</span></label>
-              <input style={noteInput} value={im.note || ''} disabled={busy}
+              <input className="field" value={im.note || ''} disabled={busy}
                 onChange={e => onNote(im.id, e.target.value)}
                 placeholder={'How to use this reference — e.g. "the protagonist", "the farmhouse at dusk"'} />
             </div>
@@ -134,18 +119,18 @@ export default function ScriptwriterRefImages({
             {onLinkType && (
               <div className="row-center-mb">
                 <span className="note">This is a</span>
-                <select className="select-mini" value={im.linkType || ''} disabled={busy} onChange={e => onLinkType(im.id, e.target.value)}>
+                <select className="field field-auto" value={im.linkType || ''} disabled={busy} onChange={e => onLinkType(im.id, e.target.value)}>
                   <option value="">— pick —</option>
                   {linkTypes.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
                 </select>
                 {(im.linkType === 'character' || im.linkType === 'wardrobe') && characters.length > 0 && (
-                  <select className="select-mini" value={im.linkId || ''} disabled={busy} onChange={e => onField(im.id, { linkId: e.target.value })}>
+                  <select className="field field-auto" value={im.linkId || ''} disabled={busy} onChange={e => onField(im.id, { linkId: e.target.value })}>
                     <option value="">— which character —</option>
                     {characters.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                 )}
                 {im.linkType === 'character' && im.linkId && onVoice && voices.some(v => v.base64) && (
-                  <select className="select-mini" value={voices.find(v => v.characterId === im.linkId)?.id || ''} disabled={busy}
+                  <select className="field field-auto" value={voices.find(v => v.characterId === im.linkId)?.id || ''} disabled={busy}
                     title="Voice-timbre sample for this character (rides the clips where they speak)"
                     onChange={e => onVoice(im, e.target.value)}>
                     <option value="">🔊 Voice: none</option>
@@ -153,7 +138,7 @@ export default function ScriptwriterRefImages({
                   </select>
                 )}
                 {im.linkType === 'location' && locations.length > 0 && (
-                  <select className="select-mini" value={im.linkId || ''} disabled={busy} onChange={e => onField(im.id, { linkId: e.target.value })}>
+                  <select className="field field-auto" value={im.linkId || ''} disabled={busy} onChange={e => onField(im.id, { linkId: e.target.value })}>
                     <option value="">— which location —</option>
                     {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
                   </select>
@@ -168,10 +153,10 @@ export default function ScriptwriterRefImages({
             )}
             {onLinkType && advId === im.id && im.linkType && (
               <div className="row-center-mb">
-                <select className="select-mini" value={im.role || ''} disabled={busy} onChange={e => onField(im.id, { role: e.target.value })}>
+                <select className="field field-auto" value={im.role || ''} disabled={busy} onChange={e => onField(im.id, { role: e.target.value })}>
                   {roles.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
                 </select>
-                <select className="select-mini" value={im.preserve || 'strong'} disabled={busy} onChange={e => onField(im.id, { preserve: e.target.value })}>
+                <select className="field field-auto" value={im.preserve || 'strong'} disabled={busy} onChange={e => onField(im.id, { preserve: e.target.value })}>
                   {preserves.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
                 </select>
               </div>
@@ -180,7 +165,7 @@ export default function ScriptwriterRefImages({
             <div>
               <label style={{ fontSize: 13, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 4 }}>Description</label>
               {im.caption && im.caption.trim() ? (
-                <textarea style={capArea} rows={3} value={im.caption} disabled={busy} onChange={e => onCaption(im.id, e.target.value)} spellCheck={false} />
+                <textarea className="field field-mono" rows={3} value={im.caption} disabled={busy} onChange={e => onCaption(im.id, e.target.value)} spellCheck={false} />
               ) : (
                 <div style={{ fontSize: 12.5, color: 'var(--pe-ink-3)', fontStyle: 'italic' }}>
                   Not described yet — will be read automatically when you write the script.
@@ -209,7 +194,7 @@ export default function ScriptwriterRefImages({
           <button
             onClick={() => onDescribe(allCaptioned)}
             disabled={busy}
-            style={describeBtn(busy)}>
+            className="btn btn-lg btn-accent">
             {status.state === 'reading' ? 'Reading…' : allCaptioned ? '↻ Re-describe' : '👁 Describe images'}
           </button>
           {status.state === 'reading' && (

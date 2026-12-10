@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef, useEffect, useCallback, memo } from 'react'
-import Modal, { libraryButton } from './Modal'
+import Modal from './Modal'
 import Lightbox from './Lightbox'
 import { MINIMAX_H3_REF_ROLES, IMAGE_ROLES, ROLE_NONE, ROLE_GENERAL, roleIcon, normalizeRole } from '../constants'
 import { resolveRefCaption } from '../adapt'
@@ -378,8 +378,8 @@ export function ImageInfoPanel({
                       style={{ width: '100%', boxSizing: 'border-box', fontSize: 13, lineHeight: 1.55, color: 'var(--pe-ink-2)', background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 6, padding: '6px 8px', fontFamily: 'inherit', resize: 'vertical' }}
                     />
                     <div className="row-wrap-mt4">
-                      <button onClick={() => save(roleId)} className="btn-xs-accent">Save</button>
-                      <button onClick={() => setEditingRole(null)} className="btn-xs">Cancel</button>
+                      <button onClick={() => save(roleId)} className="btn btn-sm btn-accent btn-tinted">Save</button>
+                      <button onClick={() => setEditingRole(null)} className="btn btn-sm">Cancel</button>
                       {canDescribe && (
                         <button onClick={() => describe(roleId)} disabled={describing} style={{ fontSize: 12.5, color: 'var(--pe-accent-ink)', background: 'none', border: '1px solid var(--pe-accent-line)', borderRadius: 5, padding: '2px 8px', cursor: describing ? 'wait' : 'pointer', opacity: describing ? 0.6 : 1 }}>
                           {describing ? '🤖 Describing…' : '🤖 Re-describe with AI'}
@@ -440,8 +440,8 @@ export function ImageInfoPanel({
             style={{ width: '100%', boxSizing: 'border-box', fontSize: 13, lineHeight: 1.55, color: 'var(--pe-ink-2)', background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 6, padding: '6px 8px', fontFamily: 'inherit', resize: 'vertical' }}
           />
           <div className="row-wrap-mt4">
-            <button onClick={() => save(FLAT_ROLE)} className="btn-xs-accent">Save</button>
-            <button onClick={() => setEditingRole(null)} className="btn-xs">Cancel</button>
+            <button onClick={() => save(FLAT_ROLE)} className="btn btn-sm btn-accent btn-tinted">Save</button>
+            <button onClick={() => setEditingRole(null)} className="btn btn-sm">Cancel</button>
           </div>
           {saveError && <div className="error-line-sm">✗ Save failed — the history server may be unreachable. Your edit is still here; try again.</div>}
         </>
@@ -657,7 +657,7 @@ function HistoryImageGallery({
       style={{ margin: '8px 0', borderRadius: 10, outline: dragOver ? '2px dashed var(--pe-accent-line)' : 'none', outlineOffset: 2 }}
       onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}
     >
-      <button type="button" onClick={() => setOpen(true)} style={libraryButton}>
+      <button type="button" onClick={() => setOpen(true)} className="btn btn-block">
         ♻ Reuse image ({merged.length})
       </button>
 

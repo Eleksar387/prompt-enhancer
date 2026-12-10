@@ -96,20 +96,7 @@ const looksLikeRefusal = (text) => {
   return REFUSAL_PATTERNS.some(re => re.test(t.slice(0, 2000)))
 }
 
-const field = (extra = {}) => ({
-  width: '100%', boxSizing: 'border-box',
-  background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 6,
-  padding: '8px 10px', color: 'var(--pe-ink)', fontSize: 13, outline: 'none',
-  fontFamily: 'inherit', lineHeight: 1.5, transition: 'border-color 0.15s',
-  ...extra,
-})
 
-const genBtn = (disabled) => ({
-  padding: '10px 24px', borderRadius: 8, border: 'none',
-  background: disabled ? 'var(--pe-line)' : 'var(--pe-accent)',
-  color: disabled ? 'var(--pe-ink-3)' : '#fff',
-  fontSize: 14, fontWeight: 600, cursor: disabled ? 'not-allowed' : 'pointer',
-})
 
 // Image targets a reference-frame still (or a character portrait) can be generated
 // for. Labels and system prompts come from the target table — `caps.frameTarget`
@@ -2948,16 +2935,16 @@ export default function ScriptwriterPanel({
           </span>
           {ref && !ref.caption?.trim() && (
             <button onClick={() => describeEntityRef(key)} disabled={captioning}
-              className="btn-chip-accent">
+              className="btn btn-sm btn-accent">
               {captioning ? 'Describing…' : '👁 Describe'}
             </button>
           )}
-          <label className="btn-chip" style={{ display: 'inline-block' }}>
+          <label className="btn btn-sm" style={{ display: 'inline-block' }}>
             {ref ? 'Replace' : 'Upload'}
             <input type="file" accept="image/*" hidden onChange={e => { uploadPortrait(key, e.target.files); e.target.value = '' }} />
           </label>
-          {ref && <button onClick={() => removeEntityRef(key)} className="btn-chip">Remove</button>}
-          {!d && <button onClick={() => startPortrait(key)} className="btn-chip-accent">
+          {ref && <button onClick={() => removeEntityRef(key)} className="btn btn-sm">Remove</button>}
+          {!d && <button onClick={() => startPortrait(key)} className="btn btn-sm btn-accent">
             {ref ? 'Regenerate' : 'Generate ' + (isChar ? 'portrait' : 'still')}
           </button>}
         </div>
@@ -2968,10 +2955,10 @@ export default function ScriptwriterPanel({
                 <button key={t.id} onClick={() => patchPortrait(key, { target: t.id })} style={btn((d.target || PORTRAIT_DEFAULT_TARGET) === t.id)}>{t.label}</button>
               ))}
               <button onClick={() => generatePortraitPrompt(key)} disabled={d.loading}
-                className="btn-chip" style={{ color: 'var(--pe-accent-ink)', borderColor: 'var(--pe-accent-line)', background: 'var(--pe-accent-bg)' }}>
+                className="btn btn-sm btn-accent btn-tinted">
                 {d.loading ? 'Writing…' : d.text ? 'Rewrite prompt' : 'Write prompt'}
               </button>
-              <button onClick={() => setPortraitDraft(prev => { const n = { ...prev }; delete n[key]; return n })} className="btn-chip">Close</button>
+              <button onClick={() => setPortraitDraft(prev => { const n = { ...prev }; delete n[key]; return n })} className="btn btn-sm">Close</button>
             </div>
             {d.error && <div style={{ fontSize: 12.5, color: 'var(--pe-danger)', marginBottom: 4 }}>{d.error}</div>}
             {d.text && (
@@ -2984,10 +2971,10 @@ export default function ScriptwriterPanel({
                     navigator.clipboard.writeText(d.text)
                     setCopiedFrame(ck)
                     setTimeout(() => setCopiedFrame(null), 2000)
-                  }} className="btn-chip">
+                  }} className="btn btn-sm">
                     {copiedFrame === ck ? '✓' : 'Copy'}
                   </button>
-                  <button onClick={() => openPickerKey(ck)} className="btn-chip" style={{ ...(picker.key === ck ? { color: 'var(--pe-accent-ink)', borderColor: 'var(--pe-accent-line)' } : {}) }}>
+                  <button onClick={() => openPickerKey(ck)} className="btn btn-sm" style={{ ...(picker.key === ck ? { color: 'var(--pe-accent-ink)', borderColor: 'var(--pe-accent-line)' } : {}) }}>
                     ＋ Attach render
                   </button>
                 </div>
@@ -3001,8 +2988,8 @@ export default function ScriptwriterPanel({
                   <span className="note-sm">
                     {picker.loading ? 'Loading recent ComfyUI outputs…' : `${picker.items.length} recent output${picker.items.length === 1 ? '' : 's'} · newest first`}
                   </span>
-                  <button onClick={() => loadPickerItems(ck)} disabled={picker.loading} className="btn-chip">Refresh</button>
-                  <button onClick={() => setPicker({ key: null, loading: false, error: '', items: [] })} className="btn-chip" style={{ marginLeft: 'auto' }}>Close</button>
+                  <button onClick={() => loadPickerItems(ck)} disabled={picker.loading} className="btn btn-sm">Refresh</button>
+                  <button onClick={() => setPicker({ key: null, loading: false, error: '', items: [] })} className="btn btn-sm" style={{ marginLeft: 'auto' }}>Close</button>
                 </div>
                 {picker.error && <div style={{ fontSize: 12.5, color: 'var(--pe-danger)', marginBottom: 6 }}>{picker.error}</div>}
                 {picker.items.length > 0 && (
@@ -3057,15 +3044,15 @@ export default function ScriptwriterPanel({
       <label className="label-field">System prompt</label>
       <textarea value={review.system} onChange={e => setReview(r => ({ ...r, system: e.target.value }))}
         rows={8} spellCheck={false}
-        style={{ ...field({ resize: 'vertical', fontFamily: 'var(--pe-mono)', fontSize: 12.5, marginBottom: 10, width: '100%' }) }} />
+        className="field field-mono" style={{ marginBottom: 10 }} />
       <label className="label-field">User message</label>
       <textarea value={review.user} onChange={e => setReview(r => ({ ...r, user: e.target.value }))}
         rows={10} spellCheck={false}
-        style={{ ...field({ resize: 'vertical', fontFamily: 'var(--pe-mono)', fontSize: 12.5, marginBottom: 10, width: '100%' }) }} />
+        className="field field-mono" style={{ marginBottom: 10 }} />
       <div style={{ display: 'flex', gap: 8 }}>
         <button onClick={() => { const r = review; setReview(null); send(r) }}
-          className="btn-chip-accent">✦ Send to AI</button>
-        <button onClick={() => setReview(null)} className="btn-chip">Cancel</button>
+          className="btn btn-sm btn-accent">✦ Send to AI</button>
+        <button onClick={() => setReview(null)} className="btn btn-sm">Cancel</button>
       </div>
     </div>
   )
@@ -3154,7 +3141,7 @@ export default function ScriptwriterPanel({
                   placeholder={sourceMode
                     ? 'Paste the full source text here — a letter, a diary entry, a short piece of prose. The film will dramatize it scene by scene, in order.'
                     : 'e.g. A retired deep-sea diver finds a mysterious package washed ashore — and recognizes the handwriting on it as her own.'}
-                  className="textarea-boxed"
+                  className="field"
  />
                 <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, fontSize: 12.5, color: 'var(--pe-ink-3)', cursor: isLoading ? 'default' : 'pointer' }}>
                   <input type="checkbox" checked={sourceMode} disabled={isLoading}
@@ -3238,11 +3225,11 @@ export default function ScriptwriterPanel({
                 hint={'(style LoRAs for the whole film — a character LoRA is bound to a cast member in the Cast list instead)'}
                 comfyUrl={comfyCfg.url} />
                 {refModPanel}
-              <button onClick={sourceMode ? runPhase1 : runPhase0} disabled={!idea.trim() || isLoading || captioning} style={genBtn(!idea.trim() || isLoading || captioning)}>
+              <button onClick={sourceMode ? runPhase1 : runPhase0} disabled={!idea.trim() || isLoading || captioning} className="btn-primary">
                 {captioning ? '👁 Reading reference images…' : phase === 'storying' ? '✦ Writing story…' : phase === 'scripting' ? '✦ Writing script…' : sourceMode ? '✦ Write Script' : '✦ Write Story'}
               </button>
               {!sourceMode && (
-                <button type="button" disabled={!idea.trim() || isLoading || captioning} className="btn-chip" style={{ marginLeft: 10 }}
+                <button type="button" disabled={!idea.trim() || isLoading || captioning} className="btn btn-sm" style={{ marginLeft: 10 }}
                   onClick={() => { flushSync(() => setStory('')); phase1Ref.current() }}
                   title="Skip the story step and write the full script straight from the idea">skip story → write script</button>
               )}
@@ -3260,7 +3247,7 @@ export default function ScriptwriterPanel({
                 <label className="label-caption">Story hint (optional)</label>
                 <input type="text" value={autoHint} onChange={e => setAutoHint(e.target.value)} disabled={isLoading}
                   placeholder="e.g. a betrayal between old friends — leave empty to let the AI invent freely"
-                  className="input-boxed" />
+                  className="field" />
               </div>
               <div className="mb-20">
                 <label className="label-caption">Genre</label>
@@ -3319,7 +3306,7 @@ export default function ScriptwriterPanel({
               <button
                 onClick={() => onQueueAutoJob?.({ refImages: serializeRefImages(refImages), voiceRefs: serializeVoiceRefs(voiceRefs), genre, mature, hint: autoHint.trim(), pacing: autoPacing, runtime: autoRuntime, spokenLang: spokenLangId, loraIds: activeLoraIds, loraStrengths, refModIds: activeRefModIds })}
                 disabled={(refImages.length === 0 && activeRefMods.length === 0) || isLoading || captioning}
-                style={genBtn((refImages.length === 0 && activeRefMods.length === 0) || isLoading || captioning)}>
+                className="btn-primary">
                 + Add to Queue (Full Auto)
               </button>
               {queueProps && (
@@ -3384,7 +3371,7 @@ export default function ScriptwriterPanel({
             <div style={{ marginTop: 10 }}>
               <div style={{ fontSize: 13, color: 'var(--pe-ink-3)', marginBottom: 6 }}>Raw LLM output:</div>
               <textarea readOnly value={rawFallback} rows={6}
-                style={{ ...field({ background: 'var(--pe-danger-bg)', color: 'var(--pe-danger)', fontSize: 13, fontFamily: 'monospace', resize: 'vertical' }) }} />
+                className="field field-mono" />
             </div>
           )}
         </div>
@@ -3407,17 +3394,17 @@ export default function ScriptwriterPanel({
           )}
           <textarea value={story} rows={7} disabled={phase === 'storying'}
             onChange={e => { setStory(e.target.value); persistState(undefined, undefined, undefined, 'story') }}
-            style={field({ resize: 'vertical', lineHeight: 1.55 })} />
+            className="field" style={{ lineHeight: 1.55 }} />
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-            <button disabled={isLoading || !story.trim()} style={genBtn(isLoading || !story.trim())}
+            <button disabled={isLoading || !story.trim()} className="btn-primary"
               onClick={() => {
                 if (script && !window.confirm('Writing a new script replaces the current script, Director\'s Cut and prompts. Continue?')) return
                 runPhase1()
               }}>{phase === 'scripting' ? '✦ Writing script…' : '✦ Write Script from this story'}</button>
-            <button disabled={isLoading} className="btn-chip" onClick={() => runPhase0({ revertTo: 'story' })}>
+            <button disabled={isLoading} className="btn btn-sm" onClick={() => runPhase0({ revertTo: 'story' })}>
               {phase === 'storying' ? '↻ Rewriting…' : '↻ New story options'}
             </button>
-            {script && <button disabled={isLoading} className="btn-chip" onClick={() => navigateTo('script')}>→ Script (keep current)</button>}
+            {script && <button disabled={isLoading} className="btn btn-sm" onClick={() => navigateTo('script')}>→ Script (keep current)</button>}
           </div>
         </div>
       )}
@@ -3457,21 +3444,21 @@ export default function ScriptwriterPanel({
           <div style={{ marginBottom: 12 }}>
             <label className="label-field">Film Title</label>
             <input value={script.title || ''} onChange={e => updateFilmField('title', e.target.value)}
-              style={{ ...field({ fontSize: 15, fontWeight: 600, color: 'var(--pe-ink)' }) }}
+              className="field" style={{ fontWeight: 600 }}
  />
           </div>
           {'logline' in script && (
             <div className="mb-10">
               <label className="label-field">Logline</label>
               <input value={script.logline || ''} onChange={e => updateFilmField('logline', e.target.value)}
-                className="input-boxed" />
+                className="field" />
             </div>
           )}
           <div className="row-roomy-mb">
             <div style={{ flex: '1 1 320px' }}>
               <label className="label-field">Look <span className="label-field" style={{ textTransform: 'none', letterSpacing: 0, display: 'inline' }}>(applied to every shot)</span></label>
               <textarea value={script.look || ''} onChange={e => updateFilmField('look', e.target.value)} rows={2}
-                className="textarea-boxed" />
+                className="field" />
             </div>
             <div style={{ width: 160 }}>
               <label className="label-field">Language <span className="no-caps">(spoken)</span></label>
@@ -3485,7 +3472,7 @@ export default function ScriptwriterPanel({
               {/* Free text stays the authority — type any language the three
                   buttons don't cover and none of them highlights. */}
               <input value={script.language || ''} onChange={e => updateFilmField('language', e.target.value)}
-                className="input-boxed" />
+                className="field" />
             </div>
           </div>
           <div className="row-roomy-mb">
@@ -3493,13 +3480,13 @@ export default function ScriptwriterPanel({
               <label className="label-field">Soundscape <span className="no-caps">(ambient / diegetic — every clip)</span></label>
               <input value={script.soundscape || ''} onChange={e => updateFilmField('soundscape', e.target.value)}
                 placeholder="e.g. faint cassette hiss, burning incense, wooden floorboards"
-                className="input-boxed" />
+                className="field" />
             </div>
             <div className="col-wide">
               <label className="label-field">Music <span className="no-caps">(score approach, or “none”)</span></label>
               <input value={script.music || ''} onChange={e => updateFilmField('music', e.target.value)}
                 placeholder="e.g. 1980s dark-wave synth, reverb guitar, slow swell"
-                className="input-boxed" />
+                className="field" />
             </div>
           </div>
 
@@ -3583,24 +3570,24 @@ export default function ScriptwriterPanel({
                 <div key={c.id || ci} className="panel">
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
                     <input value={c.name} onChange={e => updateCharacter(ci, 'name', e.target.value)}
-                      className="input-title" />
+                      className="field field-title" />
                     <input value={c.role_in_story || ''} onChange={e => updateCharacter(ci, 'role_in_story', e.target.value)}
-                      style={{ ...field({ width: 130, fontSize: 12.5 }) }} />
-                    <button onClick={() => removeCharacter(ci)} className="btn-chip-danger">✕</button>
+                      className="field" style={{ width: 130 }} />
+                    <button onClick={() => removeCharacter(ci)} className="btn btn-sm btn-danger">✕</button>
                   </div>
                   <label className="label-field">Appearance</label>
                   <textarea value={c.appearance || ''} onChange={e => updateCharacter(ci, 'appearance', e.target.value)} rows={2}
-                    style={{ ...field({ resize: 'vertical', marginBottom: 6 }) }} />
+                    className="field" style={{ marginBottom: 6 }} />
                   <label className="label-field">Wardrobe</label>
                   <input value={c.wardrobe || ''} onChange={e => updateCharacter(ci, 'wardrobe', e.target.value)}
-                    style={{ ...field({ marginBottom: 6 }) }} />
+                    className="field" style={{ marginBottom: 6 }} />
                   <label className="label-field">Voice</label>
                   <input value={c.voice || ''} onChange={e => updateCharacter(ci, 'voice', e.target.value)}
-                    className="input-boxed" />
+                    className="field" />
                   {(loras || []).some(l => l.kind === 'character' && l.trigger.trim()) && (
                     <>
                       <label className="label-field" style={{ marginTop: 6 }}>Character LoRA <span className="no-caps">(its trigger rides only the clips this character is in)</span></label>
-                      <select value={c.lora || ''} onChange={e => updateCharacter(ci, 'lora', e.target.value)} className="input-boxed">
+                      <select value={c.lora || ''} onChange={e => updateCharacter(ci, 'lora', e.target.value)} className="field">
                         <option value="">— none —</option>
                         {(loras || []).filter(l => l.kind === 'character' && l.trigger.trim()).map(l => (
                           <option key={l.id} value={l.id}>{l.name.trim() || l.trigger.trim()}</option>
@@ -3614,7 +3601,7 @@ export default function ScriptwriterPanel({
                             value={c.loraStrength ?? ''}
                             placeholder={`${loraById(c.lora)?.strength ?? 1}`}
                             onChange={e => updateCharacter(ci, 'loraStrength', e.target.value === '' ? null : Number(e.target.value))}
-                            style={{ ...field({ width: 100 }) }}
+                            className="field" style={{ width: 100 }}
                           />
                         </>
                       )}
@@ -3635,11 +3622,11 @@ export default function ScriptwriterPanel({
                 <div key={l.id || li} className="panel">
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
                     <input value={l.name} onChange={e => updateLocation(li, 'name', e.target.value)}
-                      className="input-title" />
-                    <button onClick={() => removeLocation(li)} className="btn-chip-danger">✕</button>
+                      className="field field-title" />
+                    <button onClick={() => removeLocation(li)} className="btn btn-sm btn-danger">✕</button>
                   </div>
                   <textarea value={l.description || ''} onChange={e => updateLocation(li, 'description', e.target.value)} rows={2}
-                    className="textarea-boxed" />
+                    className="field" />
                   {renderPortrait(l.id)}
                 </div>
               ))}
@@ -3655,12 +3642,12 @@ export default function ScriptwriterPanel({
                   Scene {scene.id}
                 </span>
                 <input value={scene.title} onChange={e => updateScene(si, 'title', e.target.value)}
-                  className="input-title"
+                  className="field field-title"
  />
                 {phase === 'script' && (
                   <button onClick={() => regenerateScene(si)} disabled={sceneBusy !== null}
                     title="Have the AI write a fresh version of this scene"
-                    className="btn-chip" style={{ flexShrink: 0, color: 'var(--pe-accent-ink)', borderColor: 'var(--pe-accent-line)', background: 'var(--pe-accent-bg)', cursor: sceneBusy !== null ? 'wait' : 'pointer' }}>
+                    className="btn btn-sm btn-accent btn-tinted" style={{ flexShrink: 0, cursor: sceneBusy !== null ? 'wait' : 'pointer' }}>
                     {sceneBusy === si ? '✦ Rewriting…' : '✦ Rewrite'}
                   </button>
                 )}
@@ -3669,14 +3656,14 @@ export default function ScriptwriterPanel({
                 <div className="col-mid">
                   <label className="label-field">Setting</label>
                   <input value={scene.setting} onChange={e => updateScene(si, 'setting', e.target.value)}
-                    style={{ ...field({ fontFamily: 'monospace', fontSize: 13.5 }) }}
+                    className="field field-mono"
  />
                 </div>
                 {Array.isArray(script.locations) && script.locations.length > 0 && (
                   <div style={{ width: 170 }}>
                     <label className="label-field">Location</label>
                     <select value={scene.location_id || ''} onChange={e => updateScene(si, 'location_id', e.target.value)}
-                      className="input-boxed">
+                      className="field">
                       <option value="">—</option>
                       {script.locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
                     </select>
@@ -3699,21 +3686,21 @@ export default function ScriptwriterPanel({
               <div className="mb-10">
                 <label className="label-field">Description</label>
                 <textarea value={scene.description} onChange={e => updateScene(si, 'description', e.target.value)} rows={3}
-                  className="textarea-boxed"
+                  className="field"
  />
               </div>
               {'emotional_turn' in scene && (
                 <div className="mb-10">
                   <label className="label-field">Emotional turn <span className="no-caps">(observable change, or leave empty)</span></label>
                   <input value={scene.emotional_turn || ''} onChange={e => updateScene(si, 'emotional_turn', e.target.value || null)}
-                    className="input-boxed" />
+                    className="field" />
                 </div>
               )}
               {isH3 && (
                 <div className="mb-10">
                   <label className="label-field">Sound / music for this scene <span className="no-caps">(optional — overrides the film default)</span></label>
                   <input value={scene.sound_mood || ''} onChange={e => updateScene(si, 'sound_mood', e.target.value || null)}
-                    className="input-boxed" />
+                    className="field" />
                 </div>
               )}
               <div>
@@ -3721,7 +3708,7 @@ export default function ScriptwriterPanel({
                 {scene.dialogues.map((line, di) => (
                   <div key={di} style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
                     <input value={line} onChange={e => updateDialogue(si, di, e.target.value)}
-                      style={{ ...field({ flex: 1, fontFamily: 'monospace', fontSize: 13.5 }) }}
+                      className="field field-mono" style={{ flex: 1 }}
  />
                     <button onClick={() => removeDialogue(si, di)}
                       style={{ padding: '4px 9px', borderRadius: 5, border: '1px solid var(--pe-line)', background: 'none', color: 'var(--pe-ink-3)', fontSize: 13, cursor: 'pointer', flexShrink: 0 }}>
@@ -3736,7 +3723,7 @@ export default function ScriptwriterPanel({
               </div>
             </div>
           ))}
-          <button onClick={runPhase2} disabled={phase === 'directing' || sceneBusy !== null} style={{ ...genBtn(phase === 'directing' || sceneBusy !== null), marginTop: 6 }}>
+          <button onClick={runPhase2} disabled={phase === 'directing' || sceneBusy !== null} className="btn-primary" style={{ marginTop: 6 }}>
             {phase === 'directing' ? "✦ Writing director's cut…"
               : sceneBusy !== null ? '✦ Rewriting a scene…'
               : directorsCut ? "↻ Re-run Director's Cut" : "→ Director's Cut"}
@@ -3744,9 +3731,9 @@ export default function ScriptwriterPanel({
           {renderAdminReview("Phase 2 (Director's Cut)", reviewPhase2, setReviewPhase2, (r) => sendPhase2(r.system, r.user, r.refs, r.isH3))}
           {directorsCut && phase === 'script' && (
             <div style={{ display: 'flex', gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
-              <button onClick={() => navigateTo('dircut')} disabled={navBusy()} className="btn-nav">→ Director's Cut (keep current)</button>
+              <button onClick={() => navigateTo('dircut')} disabled={navBusy()} className="btn btn-lg">→ Director's Cut (keep current)</button>
               {finalPrompts.length > 0 && (
-                <button onClick={() => navigateTo('done')} disabled={navBusy()} className="btn-nav">→ Video Prompts (keep current)</button>
+                <button onClick={() => navigateTo('done')} disabled={navBusy()} className="btn btn-lg">→ Video Prompts (keep current)</button>
               )}
             </div>
           )}
@@ -3762,7 +3749,7 @@ export default function ScriptwriterPanel({
               <input value={comfyCfg.url}
                 onChange={e => setComfyCfg({ ...comfyCfg, url: e.target.value })}
                 placeholder="http://127.0.0.1:8188"
-                style={{ ...field({ width: 200, fontSize: 13 }) }}
+                className="field" style={{ width: 200 }}
  />
               <span className="note-sm">
                 source for ＋ Attach image (needs --enable-cors-header)
@@ -3826,8 +3813,8 @@ export default function ScriptwriterPanel({
 
           {directorsCut.shots.length > 1 && (
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 8 }}>
-              <button onClick={() => setExpandedShots(new Set(directorsCut.shots.map((_, i) => i)))} className="btn-chip">Expand all</button>
-              <button onClick={() => setExpandedShots(new Set())} className="btn-chip">Collapse all</button>
+              <button onClick={() => setExpandedShots(new Set(directorsCut.shots.map((_, i) => i)))} className="btn btn-sm">Expand all</button>
+              <button onClick={() => setExpandedShots(new Set())} className="btn btn-sm">Collapse all</button>
             </div>
           )}
           {directorsCut.shots.map((shot, si) => {
@@ -3866,20 +3853,20 @@ export default function ScriptwriterPanel({
                   <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                     <button onClick={() => regenerateShot(si)} disabled={shotBusy !== null || promptBusy !== null}
                       title={`Have the AI write a fresh version of this ${isH3 ? 'clip' : 'shot'}`}
-                      className="btn-chip" style={{ color: 'var(--pe-accent-ink)', borderColor: 'var(--pe-accent-line)', background: 'var(--pe-accent-bg)', cursor: (shotBusy !== null || promptBusy !== null) ? 'wait' : 'pointer' }}>
+                      className="btn btn-sm btn-accent btn-tinted" style={{ cursor: (shotBusy !== null || promptBusy !== null) ? 'wait' : 'pointer' }}>
                       {shotBusy === si ? '✦ Rewriting…' : '✦ Rewrite'}
                     </button>
                     {si < directorsCut.shots.length - 1 && (
                       <button onClick={() => mergeShots(si)} disabled={shotBusy !== null || promptBusy !== null}
                         title={`Combine this ${isH3 ? 'clip' : 'shot'} with the next one into a single clip`}
-                        className="btn-chip" style={{ cursor: (shotBusy !== null || promptBusy !== null) ? 'wait' : 'pointer' }}>
+                        className="btn btn-sm" style={{ cursor: (shotBusy !== null || promptBusy !== null) ? 'wait' : 'pointer' }}>
                         {shotBusy === si ? '⇄ Merging…' : '⇄ Merge'}
                       </button>
                     )}
                     <button onClick={() => removeShot(si)}
                       disabled={directorsCut.shots.length <= 1 || shotBusy !== null || promptBusy !== null}
                       title={directorsCut.shots.length <= 1 ? 'A film needs at least one clip' : `Remove this ${isH3 ? 'clip' : 'shot'}`}
-                      className="btn-chip" style={{ color: 'var(--pe-danger)', borderColor: 'var(--pe-danger-line)', cursor: (directorsCut.shots.length <= 1 || shotBusy !== null || promptBusy !== null) ? 'not-allowed' : 'pointer' }}>
+                      className="btn btn-sm btn-danger" style={{ cursor: (directorsCut.shots.length <= 1 || shotBusy !== null || promptBusy !== null) ? 'not-allowed' : 'pointer' }}>
                       ✕
                     </button>
                   </div>
@@ -3890,32 +3877,32 @@ export default function ScriptwriterPanel({
                 <div>
                   <label className="label-field">Camera Framing</label>
                   <input value={shot.camera_framing || ''} onChange={e => updateShot(si, 'camera_framing', e.target.value)}
-                    className="input-boxed" />
+                    className="field" />
                 </div>
                 <div>
                   <label className="label-field">Camera Movement</label>
                   <input value={shot.camera_movement || ''} onChange={e => updateShot(si, 'camera_movement', e.target.value)}
-                    className="input-boxed" />
+                    className="field" />
                 </div>
               </div>
               {isH3 && (
                 <div className="mb-10">
                   <label className="label-field">Eyeline <span className="no-caps">(what they look at + whether it is in frame)</span></label>
                   <input value={shot.eyeline || ''} onChange={e => updateShot(si, 'eyeline', e.target.value)}
-                    className="input-boxed" />
+                    className="field" />
                 </div>
               )}
               <div className="mb-10">
                 <label className="label-field">Lighting / Mood</label>
                 <input value={shot.lighting_mood || ''} onChange={e => updateShot(si, 'lighting_mood', e.target.value)}
-                  className="input-boxed" />
+                  className="field" />
               </div>
               <div className="mb-10">
                 <label className="label-field">{isH3 ? 'Primary beat' : 'Visual Action'}</label>
                 <textarea
                   value={isH3 ? (shot.primary_beat || '') : (shot.visual_action || '')}
                   onChange={e => updateShot(si, isH3 ? 'primary_beat' : 'visual_action', e.target.value)} rows={2}
-                  className="textarea-boxed" />
+                  className="field" />
               </div>
 
               {/* Duration */}
@@ -3941,7 +3928,7 @@ export default function ScriptwriterPanel({
                     </div>
                     <label className="label-field">End state <span className="no-caps">(where the next clip picks up)</span></label>
                     <input value={shot.end_state || ''} onChange={e => updateShot(si, 'end_state', e.target.value)}
-                      className="input-boxed" />
+                      className="field" />
                   </div>
                 )
               })()}
@@ -4210,11 +4197,11 @@ export default function ScriptwriterPanel({
                               <span style={{ fontSize: 12, color: 'var(--pe-ink-3)' }}>
                                 {fp.image.width}×{fp.image.height} · {fp.image.source?.filename}
                               </span>
-                              <button onClick={() => openPicker(si, fk)} className="btn-chip">Replace</button>
+                              <button onClick={() => openPicker(si, fk)} className="btn btn-sm">Replace</button>
                               <a href={`data:${fp.image.mediaType};base64,${fp.image.b64}`}
                                 download={fp.image.source?.filename || `shot${shot.shot_number}-${fk}.jpg`}
-                                className="btn-chip" style={{ textDecoration: 'none' }}>Download</a>
-                              <button onClick={() => removeFrameImage(si, fk)} className="btn-chip-danger">Remove</button>
+                                className="btn btn-sm" style={{ textDecoration: 'none' }}>Download</a>
+                              <button onClick={() => removeFrameImage(si, fk)} className="btn btn-sm btn-danger">Remove</button>
                             </div>
                           </div>
                         )}
@@ -4233,8 +4220,8 @@ export default function ScriptwriterPanel({
                                 {picker.loading ? 'Loading recent ComfyUI outputs…'
                                   : `${picker.items.length} recent output${picker.items.length === 1 ? '' : 's'} · newest first`}
                               </span>
-                              <button onClick={() => loadPickerItems(ck)} disabled={picker.loading} className="btn-chip">Refresh</button>
-                              <button onClick={() => setPicker({ key: null, loading: false, error: '', items: [] })} className="btn-chip" style={{ marginLeft: 'auto' }}>Close</button>
+                              <button onClick={() => loadPickerItems(ck)} disabled={picker.loading} className="btn btn-sm">Refresh</button>
+                              <button onClick={() => setPicker({ key: null, loading: false, error: '', items: [] })} className="btn btn-sm" style={{ marginLeft: 'auto' }}>Close</button>
                             </div>
                             {picker.error && <div style={{ fontSize: 13, color: 'var(--pe-danger)', marginBottom: 6 }}>{picker.error}</div>}
                             {picker.items.length > 0 && (
@@ -4272,15 +4259,15 @@ export default function ScriptwriterPanel({
 
           {phase === 'dircut' && (
             <>
-              <button onClick={runPhase3} style={{ ...genBtn(false), marginTop: 6 }}>
+              <button onClick={runPhase3} className="btn-primary" style={{ marginTop: 6 }}>
                 {finalPrompts.some(p => p.text && p.text.trim())
                   ? `↻ Re-generate all ${PROMPT_TARGET_LABEL[promptTarget] || 'Video'} Prompts`
                   : `→ Generate ${PROMPT_TARGET_LABEL[promptTarget] || 'Video'} Prompts`}
               </button>
               <div style={{ display: 'flex', gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
-                <button onClick={() => navigateTo('script')} disabled={navBusy()} className="btn-nav">← Back to Script</button>
+                <button onClick={() => navigateTo('script')} disabled={navBusy()} className="btn btn-lg">← Back to Script</button>
                 {finalPrompts.length > 0 && (
-                  <button onClick={() => navigateTo('done')} disabled={navBusy()} className="btn-nav">→ Video Prompts (keep current)</button>
+                  <button onClick={() => navigateTo('done')} disabled={navBusy()} className="btn btn-lg">→ Video Prompts (keep current)</button>
                 )}
               </div>
             </>
@@ -4294,8 +4281,8 @@ export default function ScriptwriterPanel({
                 <div style={{ display: 'flex', gap: 8 }}>
                   {finalPrompts.length > 1 && (
                     <>
-                      <button onClick={() => setExpandedPrompts(new Set(finalPrompts.map((_, i) => i)))} className="btn-chip">Expand all</button>
-                      <button onClick={() => setExpandedPrompts(new Set())} className="btn-chip">Collapse all</button>
+                      <button onClick={() => setExpandedPrompts(new Set(finalPrompts.map((_, i) => i)))} className="btn btn-sm">Expand all</button>
+                      <button onClick={() => setExpandedPrompts(new Set())} className="btn btn-sm">Collapse all</button>
                     </>
                   )}
                   {phase === 'done' && (
@@ -4412,9 +4399,9 @@ export default function ScriptwriterPanel({
               </div>
               {phase === 'done' && (
                 <div style={{ display: 'flex', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
-                  <button onClick={() => navigateTo('script')} disabled={navBusy()} className="btn-nav">← Back to Script</button>
-                  <button onClick={() => navigateTo('dircut')} disabled={navBusy()} className="btn-nav">← Back to Director's Cut</button>
-                  <button onClick={reset} className="btn-nav" style={{ padding: '8px 18px' }}>← Start over</button>
+                  <button onClick={() => navigateTo('script')} disabled={navBusy()} className="btn btn-lg">← Back to Script</button>
+                  <button onClick={() => navigateTo('dircut')} disabled={navBusy()} className="btn btn-lg">← Back to Director's Cut</button>
+                  <button onClick={reset} className="btn btn-lg" style={{ padding: '8px 18px' }}>← Start over</button>
                 </div>
               )}
             </div>

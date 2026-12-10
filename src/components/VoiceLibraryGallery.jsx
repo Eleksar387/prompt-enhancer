@@ -1,4 +1,4 @@
-import Modal, { libraryButton } from './Modal'
+import Modal from './Modal'
 import { useState, useRef, useEffect, memo } from 'react'
 
 const MAX_VOICE_BYTES = 10 * 1024 * 1024   // matches MinimaxRefPanel's MAX_AUDIO_BYTES
@@ -109,7 +109,7 @@ function VoiceLibraryGallery({ library = [], onAddFiles = null, onRemove = null,
       style={{ marginTop: 8, borderRadius: 10, outline: dragOver ? '2px dashed var(--pe-accent-line)' : 'none', outlineOffset: 2 }}
       onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}
     >
-      <button type="button" onClick={() => setOpen(true)} style={libraryButton}>
+      <button type="button" onClick={() => setOpen(true)} className="btn btn-block">
         ♻ Reuse voice ({rows.length})
       </button>
 

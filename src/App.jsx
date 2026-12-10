@@ -2462,7 +2462,7 @@ export default function App() {
           Avoid <Hint>optional — things to keep out of the result, e.g. "text, watermark", or a likely mistake to correct, e.g. "blue car", "horse in background"</Hint>
         </label>
         <textarea value={negative} onChange={e => setNegative(e.target.value)} placeholder="e.g. text, watermark, blue car, horse in background" rows={1}
-          className="textarea-card"
+          className="field"
  />
       </div>
       ))
@@ -2506,7 +2506,7 @@ export default function App() {
             Dialogue <Hint>optional — spoken aloud; needs 8s+ for more than a few words</Hint>
           </label>
           <textarea value={dialogue} onChange={e => setDialogue(e.target.value)} placeholder="Exact words to be spoken, e.g.  We need to leave. Now." rows={2}
-            className="textarea-card"
+            className="field"
  />
           {dialogue.trim() && (() => {
             const b = syllableBudget(duration, dialogue, show.spokenLang ? spokenLangId : null)
@@ -2533,13 +2533,13 @@ export default function App() {
             Ambient Sound <Hint>{manualUI ? 'Required in Manual mode — nothing invents this; type "silence" for none' : 'optional — overall_soundscape: ambience, physical sounds; leave blank to let the writer invent it'}</Hint>
           </label>
           <textarea value={soundscape} onChange={e => setSoundscape(e.target.value)} placeholder="e.g. steady ventilation hum, quiet servo motors, a soft mechanical click" rows={2}
-            className="textarea-card"
+            className="field"
  />
           <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', margin: '14px 0 8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             Music <Hint>optional — non_diegetic_music, audience-only; leave blank to let the writer decide, or type "none" for silence</Hint>
           </label>
           <textarea value={music} onChange={e => setMusic(e.target.value)} placeholder='e.g. sparse electronic pulse, moderate tempo, restrained low synth bass — or "none"' rows={2}
-            className="textarea-card"
+            className="field"
  />
         </div>
       ))
@@ -2903,7 +2903,7 @@ export default function App() {
               {grokRenderOn && geminiRenderOn && (
                 <label className="row-check">
                   via
-                  <select value={render.provider} onChange={e => render.setProvider(e.target.value)} className="select-inline">
+                  <select value={render.provider} onChange={e => render.setProvider(e.target.value)} className="field field-auto">
                     <option value="grok">Grok</option>
                     <option value="gemini">Gemini</option>
                   </select>
@@ -2911,20 +2911,20 @@ export default function App() {
               )}
               <label className="row-check">
                 aspect
-                <select value={render.imageAspect} onChange={e => render.setImageAspect(e.target.value)} className="select-inline">
+                <select value={render.imageAspect} onChange={e => render.setImageAspect(e.target.value)} className="field field-auto">
                   {GROK_IMAGE_RESOLUTIONS.map(r => <option key={r.id} value={r.ar}>{r.label}</option>)}
                 </select>
               </label>
               <label className="row-check">
                 count
-                <select value={render.imageCount} onChange={e => render.setImageCount(parseInt(e.target.value, 10) || 1)} className="select-inline">
+                <select value={render.imageCount} onChange={e => render.setImageCount(parseInt(e.target.value, 10) || 1)} className="field field-auto">
                   {[1, 2, 3, 4].map(n => <option key={n} value={n}>{n}</option>)}
                 </select>
               </label>
               {imgProvider === 'grok' && (
                 <label className="row-check">
                   resolution
-                  <select value={render.imageResolution} onChange={e => render.setImageResolution(e.target.value)} className="select-inline">
+                  <select value={render.imageResolution} onChange={e => render.setImageResolution(e.target.value)} className="field field-auto">
                     <option value="1k">1K</option>
                     <option value="2k">2K</option>
                   </select>
@@ -2944,13 +2944,13 @@ export default function App() {
               <span style={{ textTransform: 'uppercase', letterSpacing: '0.5px' }}>🎬 Grok video</span>
               <label className="row-check">
                 duration
-                <select value={render.videoDuration} onChange={e => render.setVideoDuration(parseInt(e.target.value, 10) || 8)} className="select-inline">
+                <select value={render.videoDuration} onChange={e => render.setVideoDuration(parseInt(e.target.value, 10) || 8)} className="field field-auto">
                   {Array.from({ length: 15 }, (_, n) => n + 1).map(n => <option key={n} value={n}>{n}s</option>)}
                 </select>
               </label>
               <label className="row-check">
                 resolution
-                <select value={render.videoResolution} onChange={e => render.setVideoResolution(e.target.value)} className="select-inline">
+                <select value={render.videoResolution} onChange={e => render.setVideoResolution(e.target.value)} className="field field-auto">
                   <option value="480p">480p</option>
                   <option value="720p">720p</option>
                   <option value="1080p">1080p</option>
@@ -2958,7 +2958,7 @@ export default function App() {
               </label>
               <label className="row-check">
                 aspect
-                <select value={render.videoAspect} onChange={e => render.setVideoAspect(e.target.value)} className="select-inline">
+                <select value={render.videoAspect} onChange={e => render.setVideoAspect(e.target.value)} className="field field-auto">
                   {GROK_IMAGE_RESOLUTIONS.filter(r => r.id !== 'cine219').map(r => <option key={r.id} value={r.ar}>{r.label}</option>)}
                 </select>
               </label>
