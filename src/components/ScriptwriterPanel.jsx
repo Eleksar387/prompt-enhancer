@@ -104,28 +104,12 @@ const field = (extra = {}) => ({
   ...extra,
 })
 
-const card = {
-  background: 'var(--pe-rail)', border: '1px solid var(--pe-line)',
-  borderRadius: 10, padding: '14px 16px', marginBottom: 12,
-}
-
-const lbl = {
-  fontSize: 13.5, color: 'var(--pe-ink-3)', textTransform: 'uppercase',
-  letterSpacing: '0.5px', display: 'block', marginBottom: 4,
-}
-
 const genBtn = (disabled) => ({
   padding: '10px 24px', borderRadius: 8, border: 'none',
   background: disabled ? 'var(--pe-line)' : 'var(--pe-accent)',
   color: disabled ? 'var(--pe-ink-3)' : '#fff',
   fontSize: 14, fontWeight: 600, cursor: disabled ? 'not-allowed' : 'pointer',
 })
-
-// Small neutral action link/button used around attached frame images.
-const ghostBtn = {
-  padding: '3px 9px', borderRadius: 5, border: '1px solid var(--pe-line)',
-  background: 'var(--pe-surface)', color: 'var(--pe-ink-3)', fontSize: 12.5, cursor: 'pointer',
-}
 
 // Image targets a reference-frame still (or a character portrait) can be generated
 // for. Labels and system prompts come from the target table — `caps.frameTarget`
@@ -2954,8 +2938,8 @@ export default function ScriptwriterPanel({
     const ck = `portrait:${key}`
     return (
       <div style={{ marginTop: 8, borderTop: '1px solid var(--pe-line-soft)', paddingTop: 8 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <span style={{ ...lbl, margin: 0 }}>{isChar ? 'Identity reference' : 'Location reference'}</span>
+        <div className="row-center">
+          <span className="label-field" style={{ margin: 0 }}>{isChar ? 'Identity reference' : 'Location reference'}</span>
           {ref?.previewUrl && (
             <img src={ref.previewUrl} alt="" style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: 5, border: '1px solid var(--pe-line)' }} />
           )}
@@ -2964,30 +2948,30 @@ export default function ScriptwriterPanel({
           </span>
           {ref && !ref.caption?.trim() && (
             <button onClick={() => describeEntityRef(key)} disabled={captioning}
-              style={{ ...ghostBtn, color: 'var(--pe-accent-ink)', borderColor: 'var(--pe-accent-line)' }}>
+              className="btn-chip-accent">
               {captioning ? 'Describing…' : '👁 Describe'}
             </button>
           )}
-          <label style={{ ...ghostBtn, display: 'inline-block' }}>
+          <label className="btn-chip" style={{ display: 'inline-block' }}>
             {ref ? 'Replace' : 'Upload'}
             <input type="file" accept="image/*" hidden onChange={e => { uploadPortrait(key, e.target.files); e.target.value = '' }} />
           </label>
-          {ref && <button onClick={() => removeEntityRef(key)} style={ghostBtn}>Remove</button>}
-          {!d && <button onClick={() => startPortrait(key)} style={{ ...ghostBtn, color: 'var(--pe-accent-ink)', borderColor: 'var(--pe-accent-line)' }}>
+          {ref && <button onClick={() => removeEntityRef(key)} className="btn-chip">Remove</button>}
+          {!d && <button onClick={() => startPortrait(key)} className="btn-chip-accent">
             {ref ? 'Regenerate' : 'Generate ' + (isChar ? 'portrait' : 'still')}
           </button>}
         </div>
         {d && (
-          <div style={{ marginTop: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
+          <div className="mt-8">
+            <div className="row-center-tight">
               {FRAME_TARGETS.map(t => (
                 <button key={t.id} onClick={() => patchPortrait(key, { target: t.id })} style={btn((d.target || PORTRAIT_DEFAULT_TARGET) === t.id)}>{t.label}</button>
               ))}
               <button onClick={() => generatePortraitPrompt(key)} disabled={d.loading}
-                style={{ ...ghostBtn, color: 'var(--pe-accent-ink)', borderColor: 'var(--pe-accent-line)', background: 'var(--pe-accent-bg)' }}>
+                className="btn-chip" style={{ color: 'var(--pe-accent-ink)', borderColor: 'var(--pe-accent-line)', background: 'var(--pe-accent-bg)' }}>
                 {d.loading ? 'Writing…' : d.text ? 'Rewrite prompt' : 'Write prompt'}
               </button>
-              <button onClick={() => setPortraitDraft(prev => { const n = { ...prev }; delete n[key]; return n })} style={ghostBtn}>Close</button>
+              <button onClick={() => setPortraitDraft(prev => { const n = { ...prev }; delete n[key]; return n })} className="btn-chip">Close</button>
             </div>
             {d.error && <div style={{ fontSize: 12.5, color: 'var(--pe-danger)', marginBottom: 4 }}>{d.error}</div>}
             {d.text && (
@@ -2995,30 +2979,30 @@ export default function ScriptwriterPanel({
                 <textarea value={d.text} onChange={e => patchPortrait(key, { text: e.target.value })} spellCheck={false}
                   rows={Math.max(3, Math.ceil(d.text.length / 80))}
                   style={{ width: '100%', boxSizing: 'border-box', background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '8px 10px', fontSize: 13, lineHeight: 1.6, color: 'var(--pe-accent-ink)', fontFamily: 'var(--pe-mono)', resize: 'vertical', outline: 'none' }} />
-                <div style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
+                <div className="row-wrap-mt4">
                   <button onClick={() => {
                     navigator.clipboard.writeText(d.text)
                     setCopiedFrame(ck)
                     setTimeout(() => setCopiedFrame(null), 2000)
-                  }} style={ghostBtn}>
+                  }} className="btn-chip">
                     {copiedFrame === ck ? '✓' : 'Copy'}
                   </button>
-                  <button onClick={() => openPickerKey(ck)} style={{ ...ghostBtn, ...(picker.key === ck ? { color: 'var(--pe-accent-ink)', borderColor: 'var(--pe-accent-line)' } : {}) }}>
+                  <button onClick={() => openPickerKey(ck)} className="btn-chip" style={{ ...(picker.key === ck ? { color: 'var(--pe-accent-ink)', borderColor: 'var(--pe-accent-line)' } : {}) }}>
                     ＋ Attach render
                   </button>
                 </div>
               </>
             )}
-            {attach.key === ck && attach.state === 'fetching' && <div style={{ fontSize: 12.5, color: 'var(--pe-ink-3)', marginTop: 6 }}>Fetching image…</div>}
+            {attach.key === ck && attach.state === 'fetching' && <div className="note-sm-below">Fetching image…</div>}
             {attach.key === ck && attach.state === 'error' && <div style={{ fontSize: 12.5, color: 'var(--pe-danger)', marginTop: 6 }}>{attach.error}</div>}
             {picker.key === ck && (
               <div style={{ marginTop: 8, padding: 10, background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 8 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 12.5, color: 'var(--pe-ink-3)' }}>
+                <div className="row-center-mb">
+                  <span className="note-sm">
                     {picker.loading ? 'Loading recent ComfyUI outputs…' : `${picker.items.length} recent output${picker.items.length === 1 ? '' : 's'} · newest first`}
                   </span>
-                  <button onClick={() => loadPickerItems(ck)} disabled={picker.loading} style={ghostBtn}>Refresh</button>
-                  <button onClick={() => setPicker({ key: null, loading: false, error: '', items: [] })} style={{ ...ghostBtn, marginLeft: 'auto' }}>Close</button>
+                  <button onClick={() => loadPickerItems(ck)} disabled={picker.loading} className="btn-chip">Refresh</button>
+                  <button onClick={() => setPicker({ key: null, loading: false, error: '', items: [] })} className="btn-chip" style={{ marginLeft: 'auto' }}>Close</button>
                 </div>
                 {picker.error && <div style={{ fontSize: 12.5, color: 'var(--pe-danger)', marginBottom: 6 }}>{picker.error}</div>}
                 {picker.items.length > 0 && (
@@ -3061,10 +3045,6 @@ export default function ScriptwriterPanel({
   const LTX_DURATIONS = [4, 8, 12, 16, 20]
   const characterNames = (ids) => (script?.characters || []).filter(c => (ids || []).includes(c.id)).map(c => c.name).join(', ')
 
-  const focusBorder = (e) => { e.target.style.borderColor = 'var(--pe-accent)' }
-  const blurBorder  = (e) => { e.target.style.borderColor = 'var(--pe-line)' }
-  const navBtn = { padding: '8px 16px', borderRadius: 8, border: '1px solid var(--pe-line)', background: 'none', color: 'var(--pe-ink-3)', fontSize: 13, cursor: 'pointer' }
-
   // Admin mode (the header's "⚙ Admin" switch, App.jsx): renders right under
   // the button that would otherwise have sent straight to the AI, not up at
   // the top of the screen — the point is to review the message you're about
@@ -3074,18 +3054,18 @@ export default function ScriptwriterPanel({
       <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-accent-ink)', marginBottom: 10 }}>
         ⚙ Admin — review before {label} sends
       </div>
-      <label style={{ ...lbl, marginBottom: 4 }}>System prompt</label>
+      <label className="label-field">System prompt</label>
       <textarea value={review.system} onChange={e => setReview(r => ({ ...r, system: e.target.value }))}
         rows={8} spellCheck={false}
         style={{ ...field({ resize: 'vertical', fontFamily: 'var(--pe-mono)', fontSize: 12.5, marginBottom: 10, width: '100%' }) }} />
-      <label style={{ ...lbl, marginBottom: 4 }}>User message</label>
+      <label className="label-field">User message</label>
       <textarea value={review.user} onChange={e => setReview(r => ({ ...r, user: e.target.value }))}
         rows={10} spellCheck={false}
         style={{ ...field({ resize: 'vertical', fontFamily: 'var(--pe-mono)', fontSize: 12.5, marginBottom: 10, width: '100%' }) }} />
       <div style={{ display: 'flex', gap: 8 }}>
         <button onClick={() => { const r = review; setReview(null); send(r) }}
-          style={{ ...ghostBtn, color: 'var(--pe-accent-ink)', borderColor: 'var(--pe-accent-line)' }}>✦ Send to AI</button>
-        <button onClick={() => setReview(null)} style={ghostBtn}>Cancel</button>
+          className="btn-chip-accent">✦ Send to AI</button>
+        <button onClick={() => setReview(null)} className="btn-chip">Cancel</button>
       </div>
     </div>
   )
@@ -3168,14 +3148,14 @@ export default function ScriptwriterPanel({
 
           {!autoMode ? (
             <>
-              <div style={{ marginBottom: 14 }}>
-                <label style={{ fontSize: 13, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Story Idea</label>
+              <div className="mb-14">
+                <label className="label-caption">Story Idea</label>
                 <textarea value={idea} onChange={e => setIdea(e.target.value)} rows={sourceMode ? 10 : 4} disabled={isLoading}
                   placeholder={sourceMode
                     ? 'Paste the full source text here — a letter, a diary entry, a short piece of prose. The film will dramatize it scene by scene, in order.'
                     : 'e.g. A retired deep-sea diver finds a mysterious package washed ashore — and recognizes the handwriting on it as her own.'}
-                  style={{ ...field({ resize: 'vertical' }) }}
-                  onFocus={focusBorder} onBlur={blurBorder} />
+                  className="textarea-boxed"
+ />
                 <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, fontSize: 12.5, color: 'var(--pe-ink-3)', cursor: isLoading ? 'default' : 'pointer' }}>
                   <input type="checkbox" checked={sourceMode} disabled={isLoading}
                     onChange={e => { const v = e.target.checked; setSourceMode(v); if (!v) setSceneCount(c => Math.min(c, 5)) }} />
@@ -3184,18 +3164,18 @@ export default function ScriptwriterPanel({
               </div>
               <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', marginBottom: 8 }}>
                 <div>
-                  <label style={{ fontSize: 13, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Genre</label>
+                  <label className="label-caption">Genre</label>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'stretch' }}>
                     {GENRE_OPTIONS.map(g => (
                       <button key={g.id} type="button" onClick={() => setGenre(g.id)} disabled={isLoading} style={btn(genre === g.id)}>{g.label}</button>
                     ))}
-                    <span aria-hidden="true" style={{ width: 1, alignSelf: 'stretch', background: 'var(--pe-line)', margin: '0 4px' }} />
+                    <span aria-hidden="true" className="divider-v" />
                     <button type="button" onClick={() => setMature(v => !v)} disabled={isLoading} title={NSFW_HINT} style={btn(mature)}>NSFW</button>
                   </div>
                 </div>
                 <div>
-                  <label style={{ fontSize: 13, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Language <span style={{ textTransform: 'none', letterSpacing: 0 }}>(spoken)</span></label>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <label className="label-caption">Language <span className="no-caps">(spoken)</span></label>
+                  <div className="row-wrap">
                     {SPOKEN_LANGUAGES.map(l => (
                       <button key={l.id} type="button" onClick={() => setSpokenLangId(l.id)} disabled={isLoading} title={l.label} style={btn(spokenLangId === l.id)}>{l.short}</button>
                     ))}
@@ -3203,8 +3183,8 @@ export default function ScriptwriterPanel({
                 </div>
                 {!sourceMode && (
                   <div>
-                    <label style={{ fontSize: 13, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Target runtime</label>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <label className="label-caption">Target runtime</label>
+                    <div className="row-wrap">
                       {RUNTIME_OPTIONS.map(o => (
                         <button key={o.id} type="button" title={o.note} disabled={isLoading}
                           onClick={() => { setRuntime(o.id); const b = sceneBudget(o.id, sceneCap); if (b) setSceneCount(b.scenes) }}
@@ -3212,14 +3192,14 @@ export default function ScriptwriterPanel({
                       ))}
                     </div>
                     {runtime > 0 && (
-                      <div style={{ fontSize: 12.5, color: 'var(--pe-ink-3)', marginTop: 6 }}>
+                      <div className="note-sm-below">
                         Plans {sceneBudget(runtime, sceneCap).scenes} scenes of ~{sceneBudget(runtime, sceneCap).perScene} s — one dramatic unit each (one place, one turn).
                       </div>
                     )}
                   </div>
                 )}
                 <div>
-                  <label style={{ fontSize: 13, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Scenes (max){!sourceMode && runtime > 0 ? ' — set by runtime' : ''}</label>
+                  <label className="label-caption">Scenes (max){!sourceMode && runtime > 0 ? ' — set by runtime' : ''}</label>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, opacity: !sourceMode && runtime > 0 ? 0.5 : 1 }}>
                     <button onClick={() => setSceneCount(v => Math.max(1, v - 1))} disabled={isLoading || sceneCount <= 1 || (!sourceMode && runtime > 0)}
                       style={{ ...btn(false), padding: '4px 12px', fontSize: 15 }}>−</button>
@@ -3229,8 +3209,8 @@ export default function ScriptwriterPanel({
                   </div>
                 </div>
                 <div>
-                  <label style={{ fontSize: 13, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Aspect Ratio</label>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <label className="label-caption">Aspect Ratio</label>
+                  <div className="row-wrap">
                     {MINIMAX_H3_RESOLUTIONS.map(r => (
                       <button key={r.id} onClick={() => !isLoading && setAspectRatio(r.id)} title={r.note} disabled={isLoading}
                         style={btn(aspectRatio === r.id)}>{aspectParts(r).token}</button>
@@ -3262,7 +3242,7 @@ export default function ScriptwriterPanel({
                 {captioning ? '👁 Reading reference images…' : phase === 'storying' ? '✦ Writing story…' : phase === 'scripting' ? '✦ Writing script…' : sourceMode ? '✦ Write Script' : '✦ Write Story'}
               </button>
               {!sourceMode && (
-                <button type="button" disabled={!idea.trim() || isLoading || captioning} style={{ ...ghostBtn, marginLeft: 10 }}
+                <button type="button" disabled={!idea.trim() || isLoading || captioning} className="btn-chip" style={{ marginLeft: 10 }}
                   onClick={() => { flushSync(() => setStory('')); phase1Ref.current() }}
                   title="Skip the story step and write the full script straight from the idea">skip story → write script</button>
               )}
@@ -3277,48 +3257,48 @@ export default function ScriptwriterPanel({
                 one after another with no review clicks in between.
               </p>
               <div style={{ marginBottom: 14, maxWidth: 420 }}>
-                <label style={{ fontSize: 13, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Story hint (optional)</label>
+                <label className="label-caption">Story hint (optional)</label>
                 <input type="text" value={autoHint} onChange={e => setAutoHint(e.target.value)} disabled={isLoading}
                   placeholder="e.g. a betrayal between old friends — leave empty to let the AI invent freely"
-                  style={field({})} onFocus={focusBorder} onBlur={blurBorder} />
+                  className="input-boxed" />
               </div>
-              <div style={{ marginBottom: 20 }}>
-                <label style={{ fontSize: 13, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Genre</label>
+              <div className="mb-20">
+                <label className="label-caption">Genre</label>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'stretch' }}>
                   {GENRE_OPTIONS.map(g => (
                     <button key={g.id} type="button" onClick={() => setGenre(g.id)} disabled={isLoading} style={btn(genre === g.id)}>{g.label}</button>
                   ))}
-                  <span aria-hidden="true" style={{ width: 1, alignSelf: 'stretch', background: 'var(--pe-line)', margin: '0 4px' }} />
+                  <span aria-hidden="true" className="divider-v" />
                   <button type="button" onClick={() => setMature(v => !v)} disabled={isLoading} title={NSFW_HINT} style={btn(mature)}>NSFW</button>
                 </div>
               </div>
-              <div style={{ marginBottom: 20 }}>
-                <label style={{ fontSize: 13, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Language <span style={{ textTransform: 'none', letterSpacing: 0 }}>(what the cast speaks)</span></label>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <div className="mb-20">
+                <label className="label-caption">Language <span className="no-caps">(what the cast speaks)</span></label>
+                <div className="row-wrap">
                   {SPOKEN_LANGUAGES.map(l => (
                     <button key={l.id} type="button" onClick={() => setSpokenLangId(l.id)} disabled={isLoading} title={l.label} style={btn(spokenLangId === l.id)}>{l.short}</button>
                   ))}
                 </div>
               </div>
-              <div style={{ marginBottom: 20 }}>
-                <label style={{ fontSize: 13, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Target runtime</label>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <div className="mb-20">
+                <label className="label-caption">Target runtime</label>
+                <div className="row-wrap">
                   {RUNTIME_OPTIONS.map(o => (
                     <button key={o.id} type="button" title={o.note} onClick={() => setAutoRuntime(o.id)} disabled={isLoading} style={btn(autoRuntime === o.id)}>{o.label}</button>
                   ))}
                 </div>
-                <div style={{ fontSize: 12.5, color: 'var(--pe-ink-3)', marginTop: 6 }}>
+                <div className="note-sm-below">
                   Auto = the writer sizes the film (usually 1 scene). ~60 s plans about 4 scenes, ~90 s about 6.
                 </div>
               </div>
-              <div style={{ marginBottom: 20 }}>
-                <label style={{ fontSize: 13, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Pacing <span style={{ textTransform: 'none', letterSpacing: 0 }}>(how long clips run)</span></label>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <div className="mb-20">
+                <label className="label-caption">Pacing <span className="no-caps">(how long clips run)</span></label>
+                <div className="row-wrap">
                   {PACING_OPTIONS.map(p => (
                     <button key={p.id} onClick={() => setAutoPacing(p.id)} disabled={isLoading} style={btn(autoPacing === p.id)}>{p.label}</button>
                   ))}
                 </div>
-                <div style={{ fontSize: 12.5, color: 'var(--pe-ink-3)', marginTop: 6 }}>
+                <div className="note-sm-below">
                   Tight = longest clips (up to {chainOn ? CHAIN_MAX_SECONDS : 15} s) that still respect H3's two-beat limit, with an automatic
                   merge pass. Standard = up to 12 s. Loose = no merging, more reaction &amp; insert clips.
                 </div>
@@ -3343,7 +3323,7 @@ export default function ScriptwriterPanel({
                 + Add to Queue (Full Auto)
               </button>
               {queueProps && (
-                <div style={{ marginTop: 8 }}>
+                <div className="mt-8">
                   <QueuePanel
                     {...queueProps}
                     queue={(queueProps.queue || []).filter(q => q.kind === 'scriptwriter-auto')}
@@ -3398,7 +3378,7 @@ export default function ScriptwriterPanel({
 
       {/* Error */}
       {error && (
-        <div style={{ padding: '12px 14px', background: 'var(--pe-danger-bg)', border: '1px solid var(--pe-danger-line)', borderRadius: 8, fontSize: 13, color: 'var(--pe-danger)' }}>
+        <div className="alert-danger">
           {error}
           {rawFallback && (
             <div style={{ marginTop: 10 }}>
@@ -3412,8 +3392,8 @@ export default function ScriptwriterPanel({
 
       {/* Phase 0 — the compact story, written before the script */}
       {(phase === 'story' || (phase === 'storying' && story.trim())) && (
-        <div style={{ ...card }}>
-          <label style={lbl}>Story <span style={{ textTransform: 'none', letterSpacing: 0 }}>(pick one of three options, edit it freely, or rewrite for new ones)</span></label>
+        <div className="panel">
+          <label className="label-field">Story <span className="no-caps">(pick one of three options, edit it freely, or rewrite for new ones)</span></label>
           <div style={{ fontSize: 12.5, color: 'var(--pe-ink-3)', marginBottom: 8, lineHeight: 1.5 }}>Idea: {idea.trim()}</div>
           {storyOptions.length > 1 && (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
@@ -3427,17 +3407,17 @@ export default function ScriptwriterPanel({
           )}
           <textarea value={story} rows={7} disabled={phase === 'storying'}
             onChange={e => { setStory(e.target.value); persistState(undefined, undefined, undefined, 'story') }}
-            style={field({ resize: 'vertical', lineHeight: 1.55 })} onFocus={focusBorder} onBlur={blurBorder} />
+            style={field({ resize: 'vertical', lineHeight: 1.55 })} />
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
             <button disabled={isLoading || !story.trim()} style={genBtn(isLoading || !story.trim())}
               onClick={() => {
                 if (script && !window.confirm('Writing a new script replaces the current script, Director\'s Cut and prompts. Continue?')) return
                 runPhase1()
               }}>{phase === 'scripting' ? '✦ Writing script…' : '✦ Write Script from this story'}</button>
-            <button disabled={isLoading} style={ghostBtn} onClick={() => runPhase0({ revertTo: 'story' })}>
+            <button disabled={isLoading} className="btn-chip" onClick={() => runPhase0({ revertTo: 'story' })}>
               {phase === 'storying' ? '↻ Rewriting…' : '↻ New story options'}
             </button>
-            {script && <button disabled={isLoading} style={ghostBtn} onClick={() => navigateTo('script')}>→ Script (keep current)</button>}
+            {script && <button disabled={isLoading} className="btn-chip" onClick={() => navigateTo('script')}>→ Script (keep current)</button>}
           </div>
         </div>
       )}
@@ -3452,7 +3432,7 @@ export default function ScriptwriterPanel({
               borderRadius: 8, fontSize: 12.5, lineHeight: 1.55, color: 'var(--pe-warn)',
             }}>
               <span style={{ flexShrink: 0 }}>⚠</span>
-              <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="grow">
                 <strong>The idea is bigger than a very short film.</strong> {script.format_note.trim()}
                 {' '}This script is a narrowed-down slice of it — if you meant the whole story, it needs a longer format.
               </div>
@@ -3466,8 +3446,8 @@ export default function ScriptwriterPanel({
               input screen (phase 'input'/'scripting') is behind you. Restoring a
               past entry, or just moving forward in the same session, both hide that
               screen; this is the one place to check what was actually submitted. */}
-          <div style={{ marginBottom: 14 }}>
-            <label style={lbl}>Story Idea <span style={{ textTransform: 'none', letterSpacing: 0 }}>(as submitted)</span></label>
+          <div className="mb-14">
+            <label className="label-field">Story Idea <span className="no-caps">(as submitted)</span></label>
             <div style={{ fontSize: 13.5, color: 'var(--pe-ink-2)', lineHeight: 1.5, whiteSpace: 'pre-wrap', background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '10px 12px' }}>
               {(autoJob || initialState?.fullAuto)
                 ? ((autoJob?.hint ?? initialState?.fullAutoHint)?.trim() || '(Full Auto — AI invented freely, no hint given)')
@@ -3475,26 +3455,26 @@ export default function ScriptwriterPanel({
             </div>
           </div>
           <div style={{ marginBottom: 12 }}>
-            <label style={lbl}>Film Title</label>
+            <label className="label-field">Film Title</label>
             <input value={script.title || ''} onChange={e => updateFilmField('title', e.target.value)}
               style={{ ...field({ fontSize: 15, fontWeight: 600, color: 'var(--pe-ink)' }) }}
-              onFocus={focusBorder} onBlur={blurBorder} />
+ />
           </div>
           {'logline' in script && (
-            <div style={{ marginBottom: 10 }}>
-              <label style={lbl}>Logline</label>
+            <div className="mb-10">
+              <label className="label-field">Logline</label>
               <input value={script.logline || ''} onChange={e => updateFilmField('logline', e.target.value)}
-                style={field()} onFocus={focusBorder} onBlur={blurBorder} />
+                className="input-boxed" />
             </div>
           )}
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+          <div className="row-roomy-mb">
             <div style={{ flex: '1 1 320px' }}>
-              <label style={lbl}>Look <span style={{ ...lbl, textTransform: 'none', letterSpacing: 0, display: 'inline' }}>(applied to every shot)</span></label>
+              <label className="label-field">Look <span className="label-field" style={{ textTransform: 'none', letterSpacing: 0, display: 'inline' }}>(applied to every shot)</span></label>
               <textarea value={script.look || ''} onChange={e => updateFilmField('look', e.target.value)} rows={2}
-                style={{ ...field({ resize: 'vertical' }) }} onFocus={focusBorder} onBlur={blurBorder} />
+                className="textarea-boxed" />
             </div>
             <div style={{ width: 160 }}>
-              <label style={lbl}>Language <span style={{ textTransform: 'none', letterSpacing: 0 }}>(spoken)</span></label>
+              <label className="label-field">Language <span className="no-caps">(spoken)</span></label>
               <div style={{ display: 'flex', gap: 4, marginBottom: 6 }}>
                 {SPOKEN_LANGUAGES.map(l => (
                   <button key={l.id} type="button" title={l.label}
@@ -3505,29 +3485,29 @@ export default function ScriptwriterPanel({
               {/* Free text stays the authority — type any language the three
                   buttons don't cover and none of them highlights. */}
               <input value={script.language || ''} onChange={e => updateFilmField('language', e.target.value)}
-                style={field()} onFocus={focusBorder} onBlur={blurBorder} />
+                className="input-boxed" />
             </div>
           </div>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-            <div style={{ flex: '1 1 260px' }}>
-              <label style={lbl}>Soundscape <span style={{ textTransform: 'none', letterSpacing: 0 }}>(ambient / diegetic — every clip)</span></label>
+          <div className="row-roomy-mb">
+            <div className="col-wide">
+              <label className="label-field">Soundscape <span className="no-caps">(ambient / diegetic — every clip)</span></label>
               <input value={script.soundscape || ''} onChange={e => updateFilmField('soundscape', e.target.value)}
                 placeholder="e.g. faint cassette hiss, burning incense, wooden floorboards"
-                style={field()} onFocus={focusBorder} onBlur={blurBorder} />
+                className="input-boxed" />
             </div>
-            <div style={{ flex: '1 1 260px' }}>
-              <label style={lbl}>Music <span style={{ textTransform: 'none', letterSpacing: 0 }}>(score approach, or “none”)</span></label>
+            <div className="col-wide">
+              <label className="label-field">Music <span className="no-caps">(score approach, or “none”)</span></label>
               <input value={script.music || ''} onChange={e => updateFilmField('music', e.target.value)}
                 placeholder="e.g. 1980s dark-wave synth, reverb guitar, slow swell"
-                style={field()} onFocus={focusBorder} onBlur={blurBorder} />
+                className="input-boxed" />
             </div>
           </div>
 
           {/* Output model — chosen here so the Director specialises for it */}
-          <div style={{ ...card, marginBottom: 16 }}>
-            <label style={lbl}>Output Model</label>
+          <div className="panel" style={{ marginBottom: 16 }}>
+            <label className="label-field">Output Model</label>
             {phase === 'script' ? (
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <div className="row-wrap">
                 {PROMPT_TARGETS.map(pt => (
                   <button key={pt.id} onClick={() => setPromptTarget(pt.id)} style={btn(promptTarget === pt.id)}>{pt.label}</button>
                 ))}
@@ -3535,9 +3515,9 @@ export default function ScriptwriterPanel({
             ) : (
               <div style={{ fontSize: 13.5, color: 'var(--pe-accent-ink)', fontWeight: 600 }}>{PROMPT_TARGET_LABEL[promptTarget] || promptTarget}</div>
             )}
-            <div style={{ marginTop: 12 }}>
-              <label style={lbl}>Aspect Ratio</label>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <div className="mt-12">
+              <label className="label-field">Aspect Ratio</label>
+              <div className="row-wrap">
                 {MINIMAX_H3_RESOLUTIONS.map(r => {
                   const editable = phase === 'input' || phase === 'script'
                   return (
@@ -3554,12 +3534,12 @@ export default function ScriptwriterPanel({
                 <MegapixelsPicker value={comfyCfg.megapixels} onChange={v => setComfyCfg({ ...comfyCfg, megapixels: v })} preset={aspectRes(aspectRatio)} />
               )}
               {promptTarget === 'minimax_h3' && (
-                <div style={{ marginTop: 12 }}>
+                <div className="mt-12">
                   <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, color: 'var(--pe-ink)', cursor: phase === 'script' ? 'pointer' : 'default' }}>
                     <input type="checkbox" checked={chained} disabled={phase !== 'script'} onChange={e => setChained(e.target.checked)} />
                     Chain clips into one continuous video
                   </label>
-                  <div style={{ fontSize: 12.5, color: 'var(--pe-ink-3)', marginTop: 6 }}>
+                  <div className="note-sm-below">
                     For a ComfyUI workflow with H3 Motion Context (e.g. H3_chain_boudoir_ref2va). Clips of one scene continue
                     each other, a new scene or location cuts, and the bridge joins them into one film. Clips are
                     capped at {CHAIN_MAX_SECONDS} s.
@@ -3567,10 +3547,10 @@ export default function ScriptwriterPanel({
                 </div>
               )}
               {promptTarget === 'minimax_h3' && (
-                <div style={{ marginTop: 12 }}>
-                  <label style={lbl}>Pacing <span style={{ textTransform: 'none', letterSpacing: 0 }}>(how long clips run)</span></label>
+                <div className="mt-12">
+                  <label className="label-field">Pacing <span className="no-caps">(how long clips run)</span></label>
                   {phase === 'script' ? (
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <div className="row-wrap">
                       {PACING_OPTIONS.map(p => (
                         <button key={p.id} onClick={() => setPacing(p.id)} style={btn(pacing === p.id)}>{p.label}</button>
                       ))}
@@ -3578,7 +3558,7 @@ export default function ScriptwriterPanel({
                   ) : (
                     <div style={{ fontSize: 13.5, color: 'var(--pe-accent-ink)', fontWeight: 600 }}>{PACING_OPTIONS.find(p => p.id === pacing)?.label || 'Standard'}</div>
                   )}
-                  <div style={{ fontSize: 12.5, color: 'var(--pe-ink-3)', marginTop: 6 }}>
+                  <div className="note-sm-below">
                     Tight = longest clips (up to {chainOn ? CHAIN_MAX_SECONDS : 15} s) within H3's two-beat limit. Standard = up to 12 s. Loose = no merging, more reaction &amp; insert clips.
                     You can still insert or remove clips on the next screen.
                   </div>
@@ -3597,30 +3577,30 @@ export default function ScriptwriterPanel({
 
           {/* Cast bible */}
           {Array.isArray(script.characters) && (
-            <div style={{ marginBottom: 16 }}>
-              <label style={lbl}>Cast</label>
+            <div className="mb-16">
+              <label className="label-field">Cast</label>
               {script.characters.map((c, ci) => (
-                <div key={c.id || ci} style={card}>
+                <div key={c.id || ci} className="panel">
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
                     <input value={c.name} onChange={e => updateCharacter(ci, 'name', e.target.value)}
-                      style={{ ...field({ flex: 1, fontWeight: 600 }) }} onFocus={focusBorder} onBlur={blurBorder} />
+                      className="input-title" />
                     <input value={c.role_in_story || ''} onChange={e => updateCharacter(ci, 'role_in_story', e.target.value)}
-                      style={{ ...field({ width: 130, fontSize: 12.5 }) }} onFocus={focusBorder} onBlur={blurBorder} />
-                    <button onClick={() => removeCharacter(ci)} style={{ ...ghostBtn, color: 'var(--pe-danger)', borderColor: 'var(--pe-danger-line)' }}>✕</button>
+                      style={{ ...field({ width: 130, fontSize: 12.5 }) }} />
+                    <button onClick={() => removeCharacter(ci)} className="btn-chip-danger">✕</button>
                   </div>
-                  <label style={lbl}>Appearance</label>
+                  <label className="label-field">Appearance</label>
                   <textarea value={c.appearance || ''} onChange={e => updateCharacter(ci, 'appearance', e.target.value)} rows={2}
-                    style={{ ...field({ resize: 'vertical', marginBottom: 6 }) }} onFocus={focusBorder} onBlur={blurBorder} />
-                  <label style={lbl}>Wardrobe</label>
+                    style={{ ...field({ resize: 'vertical', marginBottom: 6 }) }} />
+                  <label className="label-field">Wardrobe</label>
                   <input value={c.wardrobe || ''} onChange={e => updateCharacter(ci, 'wardrobe', e.target.value)}
-                    style={{ ...field({ marginBottom: 6 }) }} onFocus={focusBorder} onBlur={blurBorder} />
-                  <label style={lbl}>Voice</label>
+                    style={{ ...field({ marginBottom: 6 }) }} />
+                  <label className="label-field">Voice</label>
                   <input value={c.voice || ''} onChange={e => updateCharacter(ci, 'voice', e.target.value)}
-                    style={field()} onFocus={focusBorder} onBlur={blurBorder} />
+                    className="input-boxed" />
                   {(loras || []).some(l => l.kind === 'character' && l.trigger.trim()) && (
                     <>
-                      <label style={{ ...lbl, marginTop: 6 }}>Character LoRA <span style={{ textTransform: 'none', letterSpacing: 0 }}>(its trigger rides only the clips this character is in)</span></label>
-                      <select value={c.lora || ''} onChange={e => updateCharacter(ci, 'lora', e.target.value)} style={field()}>
+                      <label className="label-field" style={{ marginTop: 6 }}>Character LoRA <span className="no-caps">(its trigger rides only the clips this character is in)</span></label>
+                      <select value={c.lora || ''} onChange={e => updateCharacter(ci, 'lora', e.target.value)} className="input-boxed">
                         <option value="">— none —</option>
                         {(loras || []).filter(l => l.kind === 'character' && l.trigger.trim()).map(l => (
                           <option key={l.id} value={l.id}>{l.name.trim() || l.trigger.trim()}</option>
@@ -3628,13 +3608,13 @@ export default function ScriptwriterPanel({
                       </select>
                       {c.lora && (
                         <>
-                          <label style={{ ...lbl, marginTop: 6 }}>Strength <span style={{ textTransform: 'none', letterSpacing: 0 }}>(override for this film only — blank uses the library default)</span></label>
+                          <label className="label-field" style={{ marginTop: 6 }}>Strength <span className="no-caps">(override for this film only — blank uses the library default)</span></label>
                           <input
                             type="number" step="0.05" min="-2" max="2"
                             value={c.loraStrength ?? ''}
                             placeholder={`${loraById(c.lora)?.strength ?? 1}`}
                             onChange={e => updateCharacter(ci, 'loraStrength', e.target.value === '' ? null : Number(e.target.value))}
-                            style={{ ...field({ width: 100 }) }} onFocus={focusBorder} onBlur={blurBorder}
+                            style={{ ...field({ width: 100 }) }}
                           />
                         </>
                       )}
@@ -3649,17 +3629,17 @@ export default function ScriptwriterPanel({
 
           {/* Location bible */}
           {Array.isArray(script.locations) && (
-            <div style={{ marginBottom: 16 }}>
-              <label style={lbl}>Locations</label>
+            <div className="mb-16">
+              <label className="label-field">Locations</label>
               {script.locations.map((l, li) => (
-                <div key={l.id || li} style={card}>
+                <div key={l.id || li} className="panel">
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
                     <input value={l.name} onChange={e => updateLocation(li, 'name', e.target.value)}
-                      style={{ ...field({ flex: 1, fontWeight: 600 }) }} onFocus={focusBorder} onBlur={blurBorder} />
-                    <button onClick={() => removeLocation(li)} style={{ ...ghostBtn, color: 'var(--pe-danger)', borderColor: 'var(--pe-danger-line)' }}>✕</button>
+                      className="input-title" />
+                    <button onClick={() => removeLocation(li)} className="btn-chip-danger">✕</button>
                   </div>
                   <textarea value={l.description || ''} onChange={e => updateLocation(li, 'description', e.target.value)} rows={2}
-                    style={{ ...field({ resize: 'vertical' }) }} onFocus={focusBorder} onBlur={blurBorder} />
+                    className="textarea-boxed" />
                   {renderPortrait(l.id)}
                 </div>
               ))}
@@ -3667,37 +3647,36 @@ export default function ScriptwriterPanel({
             </div>
           )}
 
-          <label style={lbl}>Scenes</label>
+          <label className="label-field">Scenes</label>
           {script.scenes.map((scene, si) => (
-            <div key={si} style={card}>
+            <div key={si} className="panel">
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                 <span style={{ fontSize: 13.5, color: 'var(--pe-accent)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', flexShrink: 0 }}>
                   Scene {scene.id}
                 </span>
                 <input value={scene.title} onChange={e => updateScene(si, 'title', e.target.value)}
-                  style={{ ...field({ flex: 1, fontWeight: 600 }) }}
-                  onFocus={focusBorder} onBlur={blurBorder} />
+                  className="input-title"
+ />
                 {phase === 'script' && (
                   <button onClick={() => regenerateScene(si)} disabled={sceneBusy !== null}
                     title="Have the AI write a fresh version of this scene"
-                    style={{ ...ghostBtn, flexShrink: 0, color: 'var(--pe-accent-ink)', borderColor: 'var(--pe-accent-line)',
-                      background: 'var(--pe-accent-bg)', cursor: sceneBusy !== null ? 'wait' : 'pointer' }}>
+                    className="btn-chip" style={{ flexShrink: 0, color: 'var(--pe-accent-ink)', borderColor: 'var(--pe-accent-line)', background: 'var(--pe-accent-bg)', cursor: sceneBusy !== null ? 'wait' : 'pointer' }}>
                     {sceneBusy === si ? '✦ Rewriting…' : '✦ Rewrite'}
                   </button>
                 )}
               </div>
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-                <div style={{ flex: '1 1 220px' }}>
-                  <label style={lbl}>Setting</label>
+              <div className="row-roomy-mb">
+                <div className="col-mid">
+                  <label className="label-field">Setting</label>
                   <input value={scene.setting} onChange={e => updateScene(si, 'setting', e.target.value)}
                     style={{ ...field({ fontFamily: 'monospace', fontSize: 13.5 }) }}
-                    onFocus={focusBorder} onBlur={blurBorder} />
+ />
                 </div>
                 {Array.isArray(script.locations) && script.locations.length > 0 && (
                   <div style={{ width: 170 }}>
-                    <label style={lbl}>Location</label>
+                    <label className="label-field">Location</label>
                     <select value={scene.location_id || ''} onChange={e => updateScene(si, 'location_id', e.target.value)}
-                      style={{ ...field({ fontSize: 12.5 }) }}>
+                      className="input-boxed">
                       <option value="">—</option>
                       {script.locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
                     </select>
@@ -3705,9 +3684,9 @@ export default function ScriptwriterPanel({
                 )}
               </div>
               {Array.isArray(script.characters) && script.characters.length > 0 && (
-                <div style={{ marginBottom: 10 }}>
-                  <label style={lbl}>Characters present</label>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <div className="mb-10">
+                  <label className="label-field">Characters present</label>
+                  <div className="row-wrap">
                     {script.characters.map(c => (
                       <button key={c.id} onClick={() => toggleSceneCharacter(si, c.id)}
                         style={btn(Array.isArray(scene.characters) && scene.characters.includes(c.id))}>
@@ -3717,33 +3696,33 @@ export default function ScriptwriterPanel({
                   </div>
                 </div>
               )}
-              <div style={{ marginBottom: 10 }}>
-                <label style={lbl}>Description</label>
+              <div className="mb-10">
+                <label className="label-field">Description</label>
                 <textarea value={scene.description} onChange={e => updateScene(si, 'description', e.target.value)} rows={3}
-                  style={{ ...field({ resize: 'vertical' }) }}
-                  onFocus={focusBorder} onBlur={blurBorder} />
+                  className="textarea-boxed"
+ />
               </div>
               {'emotional_turn' in scene && (
-                <div style={{ marginBottom: 10 }}>
-                  <label style={lbl}>Emotional turn <span style={{ textTransform: 'none', letterSpacing: 0 }}>(observable change, or leave empty)</span></label>
+                <div className="mb-10">
+                  <label className="label-field">Emotional turn <span className="no-caps">(observable change, or leave empty)</span></label>
                   <input value={scene.emotional_turn || ''} onChange={e => updateScene(si, 'emotional_turn', e.target.value || null)}
-                    style={field()} onFocus={focusBorder} onBlur={blurBorder} />
+                    className="input-boxed" />
                 </div>
               )}
               {isH3 && (
-                <div style={{ marginBottom: 10 }}>
-                  <label style={lbl}>Sound / music for this scene <span style={{ textTransform: 'none', letterSpacing: 0 }}>(optional — overrides the film default)</span></label>
+                <div className="mb-10">
+                  <label className="label-field">Sound / music for this scene <span className="no-caps">(optional — overrides the film default)</span></label>
                   <input value={scene.sound_mood || ''} onChange={e => updateScene(si, 'sound_mood', e.target.value || null)}
-                    style={field()} onFocus={focusBorder} onBlur={blurBorder} />
+                    className="input-boxed" />
                 </div>
               )}
               <div>
-                <label style={lbl}>Dialogue</label>
+                <label className="label-field">Dialogue</label>
                 {scene.dialogues.map((line, di) => (
                   <div key={di} style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
                     <input value={line} onChange={e => updateDialogue(si, di, e.target.value)}
                       style={{ ...field({ flex: 1, fontFamily: 'monospace', fontSize: 13.5 }) }}
-                      onFocus={focusBorder} onBlur={blurBorder} />
+ />
                     <button onClick={() => removeDialogue(si, di)}
                       style={{ padding: '4px 9px', borderRadius: 5, border: '1px solid var(--pe-line)', background: 'none', color: 'var(--pe-ink-3)', fontSize: 13, cursor: 'pointer', flexShrink: 0 }}>
                       ✕
@@ -3765,9 +3744,9 @@ export default function ScriptwriterPanel({
           {renderAdminReview("Phase 2 (Director's Cut)", reviewPhase2, setReviewPhase2, (r) => sendPhase2(r.system, r.user, r.refs, r.isH3))}
           {directorsCut && phase === 'script' && (
             <div style={{ display: 'flex', gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
-              <button onClick={() => navigateTo('dircut')} disabled={navBusy()} style={navBtn}>→ Director's Cut (keep current)</button>
+              <button onClick={() => navigateTo('dircut')} disabled={navBusy()} className="btn-nav">→ Director's Cut (keep current)</button>
               {finalPrompts.length > 0 && (
-                <button onClick={() => navigateTo('done')} disabled={navBusy()} style={navBtn}>→ Video Prompts (keep current)</button>
+                <button onClick={() => navigateTo('done')} disabled={navBusy()} className="btn-nav">→ Video Prompts (keep current)</button>
               )}
             </div>
           )}
@@ -3778,14 +3757,14 @@ export default function ScriptwriterPanel({
       {['dircut', 'prompting', 'done'].includes(phase) && directorsCut && (
         <div>
           {framePrompts.some(fp => fp && FRAME_KEYS.some(k => fp.frames[k].text)) && (
-            <div style={{ ...card, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ ...lbl, margin: 0 }}>ComfyUI</span>
+            <div className="panel" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span className="label-field" style={{ margin: 0 }}>ComfyUI</span>
               <input value={comfyCfg.url}
                 onChange={e => setComfyCfg({ ...comfyCfg, url: e.target.value })}
                 placeholder="http://127.0.0.1:8188"
                 style={{ ...field({ width: 200, fontSize: 13 }) }}
-                onFocus={focusBorder} onBlur={blurBorder} />
-              <span style={{ fontSize: 12.5, color: 'var(--pe-ink-3)' }}>
+ />
+              <span className="note-sm">
                 source for ＋ Attach image (needs --enable-cors-header)
               </span>
             </div>
@@ -3798,10 +3777,10 @@ export default function ScriptwriterPanel({
             const open = unpackableScenes(shots, { maxClip: packLimit(packMaxFor(pacing) || 15) })
               .filter(r => r.reasons.length)
             return (
-              <div style={{ ...card, fontSize: 12.5, lineHeight: 1.5, color: 'var(--pe-ink-3)', background: 'var(--pe-rail)', borderColor: 'var(--pe-line)' }}>
+              <div className="panel" style={{ fontSize: 12.5, lineHeight: 1.5, color: 'var(--pe-ink-3)', background: 'var(--pe-rail)', borderColor: 'var(--pe-line)' }}>
                 {shots.length} clip{shots.length === 1 ? '' : 's'} · {total}s total · avg {(total / shots.length).toFixed(1)}s
                 {open.length > 0 && (
-                  <div style={{ marginTop: 4 }}>
+                  <div className="mt-4">
                     Still split into several clips (use ⇄ Merge to override):{' '}
                     {open.map(r => {
                       const sc = script?.scenes?.find(x => String(x.id) === String(r.sceneId))
@@ -3833,10 +3812,7 @@ export default function ScriptwriterPanel({
               ? `${ref2} of ${total} clips will generate with references (Ref2VA); the other ${total - ref2} run as T2VA.`
               : `✓ All ${total} clips generate as Ref2VA from ${capt} described reference${capt === 1 ? '' : 's'}.`
             return (
-              <div style={{ ...card, fontSize: 12.5, lineHeight: 1.5,
-                color: tone === 'danger' ? 'var(--pe-danger)' : tone === 'ok' ? 'var(--pe-ok)' : 'var(--pe-ink-3)',
-                background: tone === 'danger' ? 'var(--pe-danger-bg)' : tone === 'ok' ? 'var(--pe-ok-bg)' : 'var(--pe-rail)',
-                borderColor: tone === 'danger' ? 'var(--pe-danger-line)' : tone === 'ok' ? 'var(--pe-ok-bg)' : 'var(--pe-line)' }}>
+              <div className="panel" style={{ fontSize: 12.5, lineHeight: 1.5, color: tone === 'danger' ? 'var(--pe-danger)' : tone === 'ok' ? 'var(--pe-ok)' : 'var(--pe-ink-3)', background: tone === 'danger' ? 'var(--pe-danger-bg)' : tone === 'ok' ? 'var(--pe-ok-bg)' : 'var(--pe-rail)', borderColor: tone === 'danger' ? 'var(--pe-danger-line)' : tone === 'ok' ? 'var(--pe-ok-bg)' : 'var(--pe-line)' }}>
                 {msg}
                 {capt === 0 && (
                   <button onClick={scrollToRefImages}
@@ -3850,8 +3826,8 @@ export default function ScriptwriterPanel({
 
           {directorsCut.shots.length > 1 && (
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 8 }}>
-              <button onClick={() => setExpandedShots(new Set(directorsCut.shots.map((_, i) => i)))} style={ghostBtn}>Expand all</button>
-              <button onClick={() => setExpandedShots(new Set())} style={ghostBtn}>Collapse all</button>
+              <button onClick={() => setExpandedShots(new Set(directorsCut.shots.map((_, i) => i)))} className="btn-chip">Expand all</button>
+              <button onClick={() => setExpandedShots(new Set())} className="btn-chip">Collapse all</button>
             </div>
           )}
           {directorsCut.shots.map((shot, si) => {
@@ -3859,7 +3835,7 @@ export default function ScriptwriterPanel({
             return (
             <div key={si}>
               {phase === 'dircut' && insertBar(si)}
-              <div style={card}>
+              <div className="panel">
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: expanded ? 10 : 0, flexWrap: 'wrap' }}>
                 <button onClick={() => toggleShotExpanded(si)}
                   title={expanded ? 'Collapse' : 'Expand'}
@@ -3890,22 +3866,20 @@ export default function ScriptwriterPanel({
                   <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                     <button onClick={() => regenerateShot(si)} disabled={shotBusy !== null || promptBusy !== null}
                       title={`Have the AI write a fresh version of this ${isH3 ? 'clip' : 'shot'}`}
-                      style={{ ...ghostBtn, color: 'var(--pe-accent-ink)', borderColor: 'var(--pe-accent-line)',
-                        background: 'var(--pe-accent-bg)', cursor: (shotBusy !== null || promptBusy !== null) ? 'wait' : 'pointer' }}>
+                      className="btn-chip" style={{ color: 'var(--pe-accent-ink)', borderColor: 'var(--pe-accent-line)', background: 'var(--pe-accent-bg)', cursor: (shotBusy !== null || promptBusy !== null) ? 'wait' : 'pointer' }}>
                       {shotBusy === si ? '✦ Rewriting…' : '✦ Rewrite'}
                     </button>
                     {si < directorsCut.shots.length - 1 && (
                       <button onClick={() => mergeShots(si)} disabled={shotBusy !== null || promptBusy !== null}
                         title={`Combine this ${isH3 ? 'clip' : 'shot'} with the next one into a single clip`}
-                        style={{ ...ghostBtn, cursor: (shotBusy !== null || promptBusy !== null) ? 'wait' : 'pointer' }}>
+                        className="btn-chip" style={{ cursor: (shotBusy !== null || promptBusy !== null) ? 'wait' : 'pointer' }}>
                         {shotBusy === si ? '⇄ Merging…' : '⇄ Merge'}
                       </button>
                     )}
                     <button onClick={() => removeShot(si)}
                       disabled={directorsCut.shots.length <= 1 || shotBusy !== null || promptBusy !== null}
                       title={directorsCut.shots.length <= 1 ? 'A film needs at least one clip' : `Remove this ${isH3 ? 'clip' : 'shot'}`}
-                      style={{ ...ghostBtn, color: 'var(--pe-danger)', borderColor: 'var(--pe-danger-line)',
-                        cursor: (directorsCut.shots.length <= 1 || shotBusy !== null || promptBusy !== null) ? 'not-allowed' : 'pointer' }}>
+                      className="btn-chip" style={{ color: 'var(--pe-danger)', borderColor: 'var(--pe-danger-line)', cursor: (directorsCut.shots.length <= 1 || shotBusy !== null || promptBusy !== null) ? 'not-allowed' : 'pointer' }}>
                       ✕
                     </button>
                   </div>
@@ -3914,40 +3888,40 @@ export default function ScriptwriterPanel({
               {expanded && <>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginBottom: 10 }}>
                 <div>
-                  <label style={lbl}>Camera Framing</label>
+                  <label className="label-field">Camera Framing</label>
                   <input value={shot.camera_framing || ''} onChange={e => updateShot(si, 'camera_framing', e.target.value)}
-                    style={field()} onFocus={focusBorder} onBlur={blurBorder} />
+                    className="input-boxed" />
                 </div>
                 <div>
-                  <label style={lbl}>Camera Movement</label>
+                  <label className="label-field">Camera Movement</label>
                   <input value={shot.camera_movement || ''} onChange={e => updateShot(si, 'camera_movement', e.target.value)}
-                    style={field()} onFocus={focusBorder} onBlur={blurBorder} />
+                    className="input-boxed" />
                 </div>
               </div>
               {isH3 && (
-                <div style={{ marginBottom: 10 }}>
-                  <label style={lbl}>Eyeline <span style={{ textTransform: 'none', letterSpacing: 0 }}>(what they look at + whether it is in frame)</span></label>
+                <div className="mb-10">
+                  <label className="label-field">Eyeline <span className="no-caps">(what they look at + whether it is in frame)</span></label>
                   <input value={shot.eyeline || ''} onChange={e => updateShot(si, 'eyeline', e.target.value)}
-                    style={field()} onFocus={focusBorder} onBlur={blurBorder} />
+                    className="input-boxed" />
                 </div>
               )}
-              <div style={{ marginBottom: 10 }}>
-                <label style={lbl}>Lighting / Mood</label>
+              <div className="mb-10">
+                <label className="label-field">Lighting / Mood</label>
                 <input value={shot.lighting_mood || ''} onChange={e => updateShot(si, 'lighting_mood', e.target.value)}
-                  style={field()} onFocus={focusBorder} onBlur={blurBorder} />
+                  className="input-boxed" />
               </div>
-              <div style={{ marginBottom: 10 }}>
-                <label style={lbl}>{isH3 ? 'Primary beat' : 'Visual Action'}</label>
+              <div className="mb-10">
+                <label className="label-field">{isH3 ? 'Primary beat' : 'Visual Action'}</label>
                 <textarea
                   value={isH3 ? (shot.primary_beat || '') : (shot.visual_action || '')}
                   onChange={e => updateShot(si, isH3 ? 'primary_beat' : 'visual_action', e.target.value)} rows={2}
-                  style={{ ...field({ resize: 'vertical' }) }} onFocus={focusBorder} onBlur={blurBorder} />
+                  className="textarea-boxed" />
               </div>
 
               {/* Duration */}
-              <div style={{ marginBottom: 10 }}>
-                <label style={lbl}>Duration</label>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <div className="mb-10">
+                <label className="label-field">Duration</label>
+                <div className="row-wrap">
                   {(isH3 ? H3_DURATIONS.filter(s => !chainOn || s <= CHAIN_MAX_SECONDS) : LTX_DURATIONS).map(s => (
                     <button key={s} onClick={() => updateShot(si, 'duration', s)}
                       style={btn(shot.duration === s || (!shot.duration && s === (isH3 ? 7 : 4)))}>
@@ -3960,14 +3934,14 @@ export default function ScriptwriterPanel({
               {isH3 && chainOn && (() => {
                 const plan = chainPlan(directorsCut.shots, si)
                 return (
-                  <div style={{ marginBottom: 10 }}>
+                  <div className="mb-10">
                     <div style={{ fontSize: 12.5, color: 'var(--pe-ink-3)', marginBottom: 6 }}>
                       {plan.continues ? '↪ Continues the previous clip' : '✂ Starts a new chain (clean cut)'}
                       {` · generates ${plan.lengthFrames} frames (${plan.lengthSec} s)`}
                     </div>
-                    <label style={lbl}>End state <span style={{ textTransform: 'none', letterSpacing: 0 }}>(where the next clip picks up)</span></label>
+                    <label className="label-field">End state <span className="no-caps">(where the next clip picks up)</span></label>
                     <input value={shot.end_state || ''} onChange={e => updateShot(si, 'end_state', e.target.value)}
-                      style={field()} onFocus={focusBorder} onBlur={blurBorder} />
+                      className="input-boxed" />
                   </div>
                 )
               })()}
@@ -3986,7 +3960,7 @@ export default function ScriptwriterPanel({
                 return (
                   <div style={{ marginBottom: 10, borderTop: '1px solid var(--pe-line-soft)', paddingTop: 10 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
-                      <label style={{ ...lbl, marginBottom: 0 }}>References attached to this clip</label>
+                      <label className="label-field" style={{ marginBottom: 0 }}>References attached to this clip</label>
                       {refsEditable && pinned && (
                         <button onClick={() => resetShotRefs(si)} disabled={!editable}
                           style={{ fontSize: 11.5, color: 'var(--pe-ink-3)', background: 'none', border: '1px solid var(--pe-line)', borderRadius: 5, padding: '2px 7px', cursor: editable ? 'pointer' : 'not-allowed' }}>
@@ -3998,7 +3972,7 @@ export default function ScriptwriterPanel({
                       </span>
                     </div>
                     {captioned.length === 0 ? (
-                      <div style={{ fontSize: 12.5, color: 'var(--pe-ink-3)' }}>
+                      <div className="note-sm">
                         No described references yet — add &amp; describe one for {characterNames(shot.characters) || 'this clip’s characters'} in Reference Images (left), or this clip runs as MODE: T2VA from the bible text.
                       </div>
                     ) : editable ? (
@@ -4061,7 +4035,7 @@ export default function ScriptwriterPanel({
                         )}
                       </>
                     ) : active.size ? (
-                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <div className="row-wrap">
                         {[...active].map((k, ri) => {
                           const im = captioned.find(x => refKey(x) === k)
                           if (!im) return null
@@ -4073,7 +4047,7 @@ export default function ScriptwriterPanel({
                         })}
                       </div>
                     ) : (
-                      <div style={{ fontSize: 12.5, color: 'var(--pe-ink-3)' }}>
+                      <div className="note-sm">
                         None — this clip runs as MODE: T2VA from the bible text.
                       </div>
                     )}
@@ -4098,7 +4072,7 @@ export default function ScriptwriterPanel({
                 return (
                   <div style={{ marginBottom: 10, borderTop: '1px solid var(--pe-line-soft)', paddingTop: 10 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
-                      <label style={{ ...lbl, marginBottom: 0 }}>Voice references for this clip</label>
+                      <label className="label-field" style={{ marginBottom: 0 }}>Voice references for this clip</label>
                       {refsEditable && pinned && (
                         <button onClick={() => resetShotVoice(si)} disabled={!editable}
                           style={{ fontSize: 11.5, color: 'var(--pe-ink-3)', background: 'none', border: '1px solid var(--pe-line)', borderRadius: 5, padding: '2px 7px', cursor: editable ? 'pointer' : 'not-allowed' }}>
@@ -4111,7 +4085,7 @@ export default function ScriptwriterPanel({
                     </div>
                     {editable ? (
                       <>
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <div className="row-wrap">
                           {candidates.map((v, vi) => {
                             const on = active.has(v.characterId)
                             const atCap = !on && active.size >= MAX_VOICES_PER_SHOT
@@ -4143,7 +4117,7 @@ export default function ScriptwriterPanel({
                         )}
                       </>
                     ) : active.size ? (
-                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <div className="row-wrap">
                         {[...active].map((id, vi) => (
                           <span key={vi} style={{ fontSize: 12, color: 'var(--pe-accent-ink)', background: 'var(--pe-accent-bg)', border: '1px solid var(--pe-accent-line)', borderRadius: 4, padding: '2px 7px' }}>
                             {nameOf(id)}
@@ -4151,7 +4125,7 @@ export default function ScriptwriterPanel({
                         ))}
                       </div>
                     ) : (
-                      <div style={{ fontSize: 12.5, color: 'var(--pe-ink-3)' }}>
+                      <div className="note-sm">
                         None resolved — {candidates.length > MAX_VOICES_PER_SHOT ? 'more than two candidates speak in this clip; pin which two, or none' : 'multiple characters here have samples and none was auto-picked; pin one or two, or leave silent'}.
                       </div>
                     )}
@@ -4162,7 +4136,7 @@ export default function ScriptwriterPanel({
               {/* Frame image prompts — LTX interpolation frames only */}
               {!isH3 && framePrompts[si] && (
                 <div style={{ marginTop: 4, borderTop: '1px solid var(--pe-line-soft)', paddingTop: 12 }}>
-                  <label style={lbl}>Frame Image Prompts</label>
+                  <label className="label-field">Frame Image Prompts</label>
                   {FRAME_KEYS.map(fk => {
                     const fp = framePrompts[si].frames[fk]
                     const ck = `${si}-${fk}`
@@ -4225,22 +4199,22 @@ export default function ScriptwriterPanel({
                               fontFamily: 'var(--pe-mono)', resize: 'vertical', outline: 'none',
                               transition: 'border-color 0.15s',
                             }}
-                            onFocus={focusBorder} onBlur={blurBorder} />
+ />
                         )}
 
                         {fp.image && (
-                          <div style={{ marginTop: 8 }}>
+                          <div className="mt-8">
                             <img src={`data:${fp.image.mediaType};base64,${fp.image.b64}`} alt={`${FRAME_LABELS[fk]} render`}
                               style={{ maxWidth: '100%', maxHeight: 360, borderRadius: 8, border: '1px solid var(--pe-line)', display: 'block' }} />
                             <div style={{ display: 'flex', gap: 8, marginTop: 5, alignItems: 'center', flexWrap: 'wrap' }}>
                               <span style={{ fontSize: 12, color: 'var(--pe-ink-3)' }}>
                                 {fp.image.width}×{fp.image.height} · {fp.image.source?.filename}
                               </span>
-                              <button onClick={() => openPicker(si, fk)} style={ghostBtn}>Replace</button>
+                              <button onClick={() => openPicker(si, fk)} className="btn-chip">Replace</button>
                               <a href={`data:${fp.image.mediaType};base64,${fp.image.b64}`}
                                 download={fp.image.source?.filename || `shot${shot.shot_number}-${fk}.jpg`}
-                                style={{ ...ghostBtn, textDecoration: 'none' }}>Download</a>
-                              <button onClick={() => removeFrameImage(si, fk)} style={{ ...ghostBtn, color: 'var(--pe-danger)', borderColor: 'var(--pe-danger-line)' }}>Remove</button>
+                                className="btn-chip" style={{ textDecoration: 'none' }}>Download</a>
+                              <button onClick={() => removeFrameImage(si, fk)} className="btn-chip-danger">Remove</button>
                             </div>
                           </div>
                         )}
@@ -4249,18 +4223,18 @@ export default function ScriptwriterPanel({
                           <div style={{ fontSize: 13, color: 'var(--pe-ink-3)', marginTop: 6 }}>Fetching image…</div>
                         )}
                         {attach.key === ck && attach.state === 'error' && (
-                          <div style={{ fontSize: 13, color: 'var(--pe-danger)', marginTop: 6 }}>{attach.error}</div>
+                          <div className="error-line">{attach.error}</div>
                         )}
 
                         {picker.key === ck && (
                           <div style={{ marginTop: 8, padding: 10, background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 8 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
-                              <span style={{ fontSize: 12.5, color: 'var(--pe-ink-3)' }}>
+                            <div className="row-center-mb">
+                              <span className="note-sm">
                                 {picker.loading ? 'Loading recent ComfyUI outputs…'
                                   : `${picker.items.length} recent output${picker.items.length === 1 ? '' : 's'} · newest first`}
                               </span>
-                              <button onClick={() => loadPickerItems(ck)} disabled={picker.loading} style={ghostBtn}>Refresh</button>
-                              <button onClick={() => setPicker({ key: null, loading: false, error: '', items: [] })} style={{ ...ghostBtn, marginLeft: 'auto' }}>Close</button>
+                              <button onClick={() => loadPickerItems(ck)} disabled={picker.loading} className="btn-chip">Refresh</button>
+                              <button onClick={() => setPicker({ key: null, loading: false, error: '', items: [] })} className="btn-chip" style={{ marginLeft: 'auto' }}>Close</button>
                             </div>
                             {picker.error && <div style={{ fontSize: 13, color: 'var(--pe-danger)', marginBottom: 6 }}>{picker.error}</div>}
                             {picker.items.length > 0 && (
@@ -4290,7 +4264,7 @@ export default function ScriptwriterPanel({
           {phase === 'dircut' && insertBar(directorsCut.shots.length)}
 
           {/* Output model was chosen on the script screen */}
-          <div style={{ ...card, marginTop: 6, fontSize: 13, color: 'var(--pe-ink-3)' }}>
+          <div className="panel" style={{ marginTop: 6, fontSize: 13, color: 'var(--pe-ink-3)' }}>
             Output: <span style={{ color: 'var(--pe-accent-ink)', fontWeight: 600 }}>{PROMPT_TARGET_LABEL[promptTarget] || promptTarget}</span>
             {` · ${aspectToken(aspectRatio)}`}
             {isH3 && <> · Ref2VA where a clip has linked references, T2VA otherwise</>}
@@ -4304,9 +4278,9 @@ export default function ScriptwriterPanel({
                   : `→ Generate ${PROMPT_TARGET_LABEL[promptTarget] || 'Video'} Prompts`}
               </button>
               <div style={{ display: 'flex', gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
-                <button onClick={() => navigateTo('script')} disabled={navBusy()} style={navBtn}>← Back to Script</button>
+                <button onClick={() => navigateTo('script')} disabled={navBusy()} className="btn-nav">← Back to Script</button>
                 {finalPrompts.length > 0 && (
-                  <button onClick={() => navigateTo('done')} disabled={navBusy()} style={navBtn}>→ Video Prompts (keep current)</button>
+                  <button onClick={() => navigateTo('done')} disabled={navBusy()} className="btn-nav">→ Video Prompts (keep current)</button>
                 )}
               </div>
             </>
@@ -4316,12 +4290,12 @@ export default function ScriptwriterPanel({
           {['prompting', 'done'].includes(phase) && finalPrompts.length > 0 && (
             <div style={{ marginTop: 28 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-                <label style={{ fontSize: 13, color: 'var(--pe-ink-3)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{PROMPT_TARGET_LABEL[promptTarget] || 'Video'} Prompts</label>
+                <label className="label-caps-inline">{PROMPT_TARGET_LABEL[promptTarget] || 'Video'} Prompts</label>
                 <div style={{ display: 'flex', gap: 8 }}>
                   {finalPrompts.length > 1 && (
                     <>
-                      <button onClick={() => setExpandedPrompts(new Set(finalPrompts.map((_, i) => i)))} style={ghostBtn}>Expand all</button>
-                      <button onClick={() => setExpandedPrompts(new Set())} style={ghostBtn}>Collapse all</button>
+                      <button onClick={() => setExpandedPrompts(new Set(finalPrompts.map((_, i) => i)))} className="btn-chip">Expand all</button>
+                      <button onClick={() => setExpandedPrompts(new Set())} className="btn-chip">Collapse all</button>
                     </>
                   )}
                   {phase === 'done' && (
@@ -4370,7 +4344,7 @@ export default function ScriptwriterPanel({
                         )}
                       </button>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-                        {p.usage && <span style={{ fontSize: 13, color: 'var(--pe-ink-3)' }}>in {p.usage.input_tokens} · out {p.usage.output_tokens} tokens</span>}
+                        {p.usage && <span className="note">in {p.usage.input_tokens} · out {p.usage.output_tokens} tokens</span>}
                         {phase === 'done' && !p.loading && isH3 && directorsCut?.shots?.[i] && (() => {
                           const shot = directorsCut.shots[i]
                           const scene = script?.scenes?.find(s => String(s.id) === String(shot.scene_id))
@@ -4406,13 +4380,13 @@ export default function ScriptwriterPanel({
                       <div style={{ padding: '18px 20px', background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 10, fontSize: 13, color: 'var(--pe-ink-3)' }}>Generating…</div>
                     )}
                     {p.error && (
-                      <div style={{ padding: '12px 14px', background: 'var(--pe-danger-bg)', border: '1px solid var(--pe-danger-line)', borderRadius: 8, fontSize: 13, color: 'var(--pe-danger)' }}>Error: {p.error}</div>
+                      <div className="alert-danger">Error: {p.error}</div>
                     )}
                     {p.text && (
                       <textarea value={p.text} onChange={e => editPrompt(i, e.target.value)}
                         rows={Math.max(4, Math.ceil(p.text.length / 70))} spellCheck={false}
                         style={{ width: '100%', boxSizing: 'border-box', background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 10, padding: '18px 20px', fontSize: 13.5, lineHeight: 1.8, color: 'var(--pe-ink)', whiteSpace: 'pre-wrap', fontFamily: 'var(--pe-mono)', resize: 'vertical', outline: 'none', transition: 'border-color 0.15s' }}
-                        onFocus={focusBorder} onBlur={blurBorder} />
+ />
                     )}
                     {p.text && !p.loading && directorsCut?.shots?.[i]
                       && chainPlanStale(p.chain, chainOn ? chainPlan(directorsCut.shots, i) : null) && (
@@ -4438,9 +4412,9 @@ export default function ScriptwriterPanel({
               </div>
               {phase === 'done' && (
                 <div style={{ display: 'flex', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
-                  <button onClick={() => navigateTo('script')} disabled={navBusy()} style={navBtn}>← Back to Script</button>
-                  <button onClick={() => navigateTo('dircut')} disabled={navBusy()} style={navBtn}>← Back to Director's Cut</button>
-                  <button onClick={reset} style={{ ...navBtn, padding: '8px 18px' }}>← Start over</button>
+                  <button onClick={() => navigateTo('script')} disabled={navBusy()} className="btn-nav">← Back to Script</button>
+                  <button onClick={() => navigateTo('dircut')} disabled={navBusy()} className="btn-nav">← Back to Director's Cut</button>
+                  <button onClick={reset} className="btn-nav" style={{ padding: '8px 18px' }}>← Start over</button>
                 </div>
               )}
             </div>

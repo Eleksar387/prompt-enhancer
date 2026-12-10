@@ -1,8 +1,8 @@
 /* ============================================================================
    Command Rail redesign — light, high-contrast, large-type theme.
-   Design tokens live here; inline styles in the components reference them as
-   var(--pe-*). Native form controls are forced light here with !important
-   because the components set their own (dark, legacy) inline backgrounds.
+   Design tokens and element defaults live here; shared component classes live
+   in styles.css. Native form controls are forced light with !important
+   because some components still set their own inline backgrounds.
    ========================================================================== */
 
 :root {
@@ -55,6 +55,12 @@ html, body {
   background: var(--pe-surface) !important;
   border-color: var(--pe-line) !important;
   color: var(--pe-ink) !important;
+}
+
+/* Not !important, and low specificity, so a class can pick another face. */
+:where(#root) textarea,
+:where(#root) input,
+:where(#root) select {
   font-family: var(--pe-font);
 }
 
@@ -68,6 +74,9 @@ html, body {
 
 #root select {
   font-size: 15px !important;
+}
+
+:where(#root) select {
   cursor: pointer;
 }
 
@@ -84,22 +93,22 @@ html, body {
 }
 
 /* monospace prompt / scene / admin fields keep the mono face */
-#root textarea[data-pe-mono="1"] {
+:where(#root) textarea:where([data-pe-mono="1"]) {
   font-family: var(--pe-mono);
 }
 
 /* --- misc ---------------------------------------------------------------- */
-#root a { color: var(--pe-accent-ink); }
-#root a:hover { color: var(--pe-accent); }
+:where(#root) a { color: var(--pe-accent-ink); }
+:where(#root) a:where(:hover) { color: var(--pe-accent); }
 
-#root summary { cursor: pointer; }
+:where(#root) summary { cursor: pointer; }
 
 #root ::selection {
   background: var(--pe-accent-bg);
   color: var(--pe-accent-ink);
 }
 
-#root details {
+:where(#root) details {
   color: var(--pe-ink-2);
 }
 

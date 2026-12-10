@@ -316,7 +316,7 @@ export function ImageInfoPanel({
   }
 
   const errorNote = (roleId) => describeErrorRole === roleId && describeError
-    ? <div style={{ fontSize: 12.5, color: 'var(--pe-danger)', marginTop: 4 }}>✗ {describeError}</div> : null
+    ? <div className="error-line-sm">✗ {describeError}</div> : null
 
   return (
     <div style={{ marginTop: 10, background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '10px 12px' }}>
@@ -377,16 +377,16 @@ export function ImageInfoPanel({
                       rows={Math.min(16, Math.max(4, draft.split('\n').length + 1))}
                       style={{ width: '100%', boxSizing: 'border-box', fontSize: 13, lineHeight: 1.55, color: 'var(--pe-ink-2)', background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 6, padding: '6px 8px', fontFamily: 'inherit', resize: 'vertical' }}
                     />
-                    <div style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
-                      <button onClick={() => save(roleId)} style={{ fontSize: 12.5, color: 'var(--pe-accent-ink)', background: 'var(--pe-accent-bg)', border: '1px solid var(--pe-accent-line)', borderRadius: 5, padding: '2px 10px', cursor: 'pointer' }}>Save</button>
-                      <button onClick={() => setEditingRole(null)} style={{ fontSize: 12.5, color: 'var(--pe-ink-3)', background: 'none', border: '1px solid var(--pe-line)', borderRadius: 5, padding: '2px 8px', cursor: 'pointer' }}>Cancel</button>
+                    <div className="row-wrap-mt4">
+                      <button onClick={() => save(roleId)} className="btn-xs-accent">Save</button>
+                      <button onClick={() => setEditingRole(null)} className="btn-xs">Cancel</button>
                       {canDescribe && (
                         <button onClick={() => describe(roleId)} disabled={describing} style={{ fontSize: 12.5, color: 'var(--pe-accent-ink)', background: 'none', border: '1px solid var(--pe-accent-line)', borderRadius: 5, padding: '2px 8px', cursor: describing ? 'wait' : 'pointer', opacity: describing ? 0.6 : 1 }}>
                           {describing ? '🤖 Describing…' : '🤖 Re-describe with AI'}
                         </button>
                       )}
                     </div>
-                    {saveError && <div style={{ fontSize: 12.5, color: 'var(--pe-danger)', marginTop: 4 }}>✗ Save failed — the history server may be unreachable. Your edit is still here; try again.</div>}
+                    {saveError && <div className="error-line-sm">✗ Save failed — the history server may be unreachable. Your edit is still here; try again.</div>}
                     {errorNote(roleId)}
                   </>
                 ) : (
@@ -394,7 +394,7 @@ export function ImageInfoPanel({
                     <div style={{ fontSize: 13, color: text ? 'var(--pe-ink-2)' : 'var(--pe-ink-3)', lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>
                       {text || 'Not described yet.'}
                     </div>
-                    <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+                    <div className="row-wrap-mt6">
                       {canEdit && (
                         <button onClick={() => startEdit(roleId)}
                           style={{ fontSize: 12.5, color: 'var(--pe-accent-ink)', background: 'none', border: '1px solid var(--pe-accent-line)', borderRadius: 5, padding: '2px 8px', cursor: 'pointer' }}>
@@ -417,7 +417,7 @@ export function ImageInfoPanel({
           {canDescribe && pickableRoles.length > 0 && (
             <div>
               <div style={{ fontSize: 11.5, color: 'var(--pe-ink-3)', marginBottom: 4 }}>Describe this same image for another role:</div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <div className="row-wrap">
                 {pickableRoles.map(r => (
                   <button key={r.id} onClick={() => describe(r.id)} disabled={describingRole === r.id}
                     title={`Describe as ${r.label}`}
@@ -439,11 +439,11 @@ export function ImageInfoPanel({
             rows={Math.min(16, Math.max(5, draft.split('\n').length + 1))}
             style={{ width: '100%', boxSizing: 'border-box', fontSize: 13, lineHeight: 1.55, color: 'var(--pe-ink-2)', background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 6, padding: '6px 8px', fontFamily: 'inherit', resize: 'vertical' }}
           />
-          <div style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
-            <button onClick={() => save(FLAT_ROLE)} style={{ fontSize: 12.5, color: 'var(--pe-accent-ink)', background: 'var(--pe-accent-bg)', border: '1px solid var(--pe-accent-line)', borderRadius: 5, padding: '2px 10px', cursor: 'pointer' }}>Save</button>
-            <button onClick={() => setEditingRole(null)} style={{ fontSize: 12.5, color: 'var(--pe-ink-3)', background: 'none', border: '1px solid var(--pe-line)', borderRadius: 5, padding: '2px 8px', cursor: 'pointer' }}>Cancel</button>
+          <div className="row-wrap-mt4">
+            <button onClick={() => save(FLAT_ROLE)} className="btn-xs-accent">Save</button>
+            <button onClick={() => setEditingRole(null)} className="btn-xs">Cancel</button>
           </div>
-          {saveError && <div style={{ fontSize: 12.5, color: 'var(--pe-danger)', marginTop: 4 }}>✗ Save failed — the history server may be unreachable. Your edit is still here; try again.</div>}
+          {saveError && <div className="error-line-sm">✗ Save failed — the history server may be unreachable. Your edit is still here; try again.</div>}
         </>
       ) : (
         <>
@@ -456,7 +456,7 @@ export function ImageInfoPanel({
               : 'No vision description was stored — this image was used in a text-only or pre-vision generation.')}
           </div>
           {canEdit && (
-            <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+            <div className="row-wrap-mt6">
               <button onClick={() => startEdit(FLAT_ROLE)}
                 style={{ fontSize: 12.5, color: 'var(--pe-accent-ink)', background: 'none', border: '1px solid var(--pe-accent-line)', borderRadius: 5, padding: '2px 8px', cursor: 'pointer' }}>
                 ✎ Edit description
@@ -679,7 +679,7 @@ function HistoryImageGallery({
                 : "No reusable images yet — run a generation with an image loaded and it'll show up here."}
             </p>
           ) : (<>
-          <p style={{ fontSize: 13, color: 'var(--pe-ink-3)', margin: '0 0 10px', lineHeight: 1.5 }}>
+          <p className="note-para">
             Images used in past generations{onAddLibraryImages ? ', plus any you drag in here directly' : ''}.{onPick ? ' Click one to use it, or drag it onto a slot' : ''}
             {pickHint ? ` — ${pickHint}` : ''}. Click 🔍 to view an image full size, or the <strong>i</strong> badge to read or edit its vision description.
           </p>

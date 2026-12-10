@@ -9,9 +9,6 @@ import { withLoraTriggers } from '../loras'
 import { buildSnapshot } from '../workspace'
 import ModelSelect from './ModelSelect'
 
-const lbl = { fontSize: 13, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.5px' }
-const sub = { color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0 }
-
 const durationsFor = (id) => TARGETS[id].durations || DURATION_OPTIONS
 
 // `workspace` is App's compose panel as one object (see src/workspace.js). These
@@ -151,7 +148,7 @@ export default function AdaptPanel({
           <span style={{ fontSize: 13, transition: 'transform 0.2s', display: 'inline-block', transform: open ? 'rotate(90deg)' : 'rotate(0deg)' }}>▶</span>
           ⇄ Adapt for another model
           {fromHistory && (
-            <span style={sub}> · from {TARGETS[sourceTarget]?.label || sourceTarget}{sourceTs ? ` · ${new Date(sourceTs).toLocaleDateString()}` : ''}</span>
+            <span className="label-aside"> · from {TARGETS[sourceTarget]?.label || sourceTarget}{sourceTs ? ` · ${new Date(sourceTs).toLocaleDateString()}` : ''}</span>
           )}
         </button>
         {fromHistory && (
@@ -167,15 +164,15 @@ export default function AdaptPanel({
               : 'Re-expresses this prompt in another model’s format and conventions (e.g. a text-to-video prompt → a text-to-image prompt), keeping its content and intent.'}
           </p>
 
-          <label style={lbl}>Destination model / target</label>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
+          <label className="label-caption">Destination model / target</label>
+          <div className="row-wrap-mb">
             {ADAPT_TARGETS.map(t => (
               <button key={t.id} onClick={() => setDestTarget(t.id)} style={btn(destTarget === t.id)}>{t.label}</button>
             ))}
           </div>
 
-          <label style={lbl}>AI model <span style={sub}>· writes the adapted prompt</span></label>
-          <div style={{ marginBottom: 14 }}>
+          <label className="label-caption">AI model <span className="label-aside">· writes the adapted prompt</span></label>
+          <div className="mb-14">
             {models.length > 0
               ? <ModelSelect models={models} value={adaptModel} onChange={e => setAdaptModel(e.target.value)} style={{ maxWidth: 320 }} />
               : <input style={{ ...selStyle, maxWidth: 320 }} value={adaptModelManual} onChange={e => setAdaptModelManual(e.target.value)} spellCheck={false} />}
@@ -183,8 +180,8 @@ export default function AdaptPanel({
 
           {dest.show.duration && (
             <>
-              <label style={lbl}>Target duration</label>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
+              <label className="label-caption">Target duration</label>
+              <div className="row-wrap-mb">
                 {durationsFor(destTarget).map(o => (
                   <button key={o.value} onClick={() => setAdaptDuration(o.value)} style={btn(adaptDuration === o.value)}>{o.label}</button>
                 ))}
@@ -194,8 +191,8 @@ export default function AdaptPanel({
 
           {destCaps.ratioPicker && (
             <>
-              <label style={lbl}>Aspect ratio <span style={sub}>· T2VA needs a concrete ratio</span></label>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
+              <label className="label-caption">Aspect ratio <span className="label-aside">· T2VA needs a concrete ratio</span></label>
+              <div className="row-wrap-mb">
                 {dest.resolutions.map(p => (
                   <button key={p.id} onClick={() => setAdaptRatioId(p.id)} title={p.note} style={btn(adaptRatioId === p.id)}>{aspectParts(p).token}</button>
                 ))}
@@ -229,11 +226,11 @@ export default function AdaptPanel({
           {result?.text && (
             <div style={{ marginTop: 14 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                <label style={{ fontSize: 13, color: 'var(--pe-ink-3)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                <label className="label-caps-inline">
                   {effectiveAdaptModel} → {dest.label} · saved to history
                 </label>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  {result.usage && <span style={{ fontSize: 13, color: 'var(--pe-ink-3)' }}>in {result.usage.input_tokens} · out {result.usage.output_tokens} tokens</span>}
+                  {result.usage && <span className="note">in {result.usage.input_tokens} · out {result.usage.output_tokens} tokens</span>}
                   <button
                     onClick={() => { navigator.clipboard.writeText(result.text); setCopied(true); setTimeout(() => setCopied(false), 1500) }}
                     style={{ padding: '5px 12px', borderRadius: 6, border: '1px solid var(--pe-line)', background: copied ? 'var(--pe-ok-bg)' : 'var(--pe-surface)', color: copied ? 'var(--pe-ok)' : 'var(--pe-ink-3)', fontSize: 13, cursor: 'pointer' }}

@@ -64,7 +64,7 @@ function VideoLibraryGallery({ items = [], imageMeta = {}, onAdd, onRemove, onPi
   }
 
   return (
-    <div style={{ marginTop: 8 }}
+    <div className="mt-8"
       onDragOver={e => e.preventDefault()}
       onDrop={e => { e.preventDefault(); e.stopPropagation(); addFiles(e.dataTransfer.files) }}>
       <button type="button" onClick={() => setOpen(true)} style={libraryButton}>
@@ -73,7 +73,7 @@ function VideoLibraryGallery({ items = [], imageMeta = {}, onAdd, onRemove, onPi
       {open && (
         <Modal title="Reuse video" onClose={() => setOpen(false)}>
         <div onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); e.stopPropagation(); addFiles(e.dataTransfer.files) }}>
-          <p style={{ fontSize: 13, color: 'var(--pe-ink-3)', margin: '0 0 10px', lineHeight: 1.5 }}>
+          <p className="note-para">
             Videos from past generations, plus saved ones (💾, kept even if the history is cleared). "Use" attaches one with its saved description.
           </p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '55vh', overflowY: 'auto' }}>
@@ -92,11 +92,11 @@ function VideoLibraryGallery({ items = [], imageMeta = {}, onAdd, onRemove, onPi
           ↶ Undo remove ({removed[removed.length - 1].fileName})
         </button>
       )}
-      {error && <div style={{ fontSize: 13, color: 'var(--pe-danger)', marginTop: 6 }}>{error}</div>}
+      {error && <div className="error-line">{error}</div>}
         </div>
         </Modal>
       )}
-      <input ref={inputRef} type="file" accept="video/*" multiple aria-label="Video library files" style={{ display: 'none' }}
+      <input ref={inputRef} type="file" accept="video/*" multiple aria-label="Video library files" className="hidden"
         onChange={e => { addFiles(e.target.files); e.target.value = '' }} />
     </div>
   )

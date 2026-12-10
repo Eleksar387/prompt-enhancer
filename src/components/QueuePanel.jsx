@@ -19,8 +19,8 @@ function QueueCard({ item, busy, runningId, onRun, onRemove }) {
   const disabled = busy || runningId === item.id
 
   const header = (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
-      <span style={{ fontSize: 13, color: 'var(--pe-ink-3)' }}>{new Date(item.createdAt).toLocaleString()}</span>
+    <div className="row-spread">
+      <span className="note">{new Date(item.createdAt).toLocaleString()}</span>
       <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
         <button onClick={() => onRun(item.id)} disabled={disabled} style={{ ...pill('var(--pe-accent-ink)', '--pe-accent-line'), cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1 }}>▶ Run</button>
         <button onClick={() => onRemove(item.id)} disabled={disabled} style={{ ...pill('var(--pe-danger)', '--pe-danger-line'), cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1 }}>✕</button>
@@ -38,15 +38,15 @@ function QueueCard({ item, busy, runningId, onRun, onRemove }) {
     const voiceCount = Array.isArray(s.voiceRefs) ? s.voiceRefs.length : 0
     const langLabel = spokenLangDef(s.spokenLang).label
     return (
-      <div style={{ background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 10, padding: '12px 14px' }}>
+      <div className="card-soft">
         {header}
         <div style={{ fontSize: 13.5, color: status.color, fontWeight: 600, marginBottom: 4 }}>{status.text}</div>
         <div style={{ fontSize: 13.5, color: 'var(--pe-ink-2)', marginBottom: 4 }}>
           🎬 Full Auto Film · {genreLabel} · {langLabel}{s.mature ? ' · NSFW' : ''} · {refCount} reference image{refCount === 1 ? '' : 's'}{voiceCount ? ` · ${voiceCount} voice reference${voiceCount === 1 ? '' : 's'}` : ''}
         </div>
-        {s.hint && <div style={{ fontSize: 13.5, color: 'var(--pe-ink-3)' }}>“{s.hint}”</div>}
+        {s.hint && <div className="note-md">“{s.hint}”</div>}
         {item.status === 'error' && item.error && (
-          <div style={{ marginTop: 6, fontSize: 13, color: 'var(--pe-danger)' }}>{item.error}</div>
+          <div className="error-line">{item.error}</div>
         )}
       </div>
     )
@@ -59,15 +59,15 @@ function QueueCard({ item, busy, runningId, onRun, onRemove }) {
   const hasImages = !!(s.firstImg || s.midImg || s.lastImg || (Array.isArray(s.refImages) && s.refImages.length > 0))
 
   return (
-    <div style={{ background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 10, padding: '12px 14px' }}>
+    <div className="card-soft">
       {header}
       <div style={{ fontSize: 13.5, color: status.color, fontWeight: 600, marginBottom: 4 }}>{status.text}</div>
       <div style={{ fontSize: 13.5, color: 'var(--pe-ink-2)', marginBottom: 4 }}>
         {tg?.label || s.target} · {modelLabel}{hasImages ? ' · 📷 image input' : ''}
       </div>
-      {sceneShort && <div style={{ fontSize: 13.5, color: 'var(--pe-ink-3)' }}>{sceneShort}</div>}
+      {sceneShort && <div className="note-md">{sceneShort}</div>}
       {item.status === 'error' && item.error && (
-        <div style={{ marginTop: 6, fontSize: 13, color: 'var(--pe-danger)' }}>{item.error}</div>
+        <div className="error-line">{item.error}</div>
       )}
     </div>
   )
@@ -95,7 +95,7 @@ function QueuePanel({ queue, open, onToggleOpen, busy, runningId, onRun, onRemov
         )}
       </div>
       {open && queue.length === 0 && (
-        <div style={{ fontSize: 13.5, color: 'var(--pe-ink-3)', padding: '8px 0' }}>Nothing queued — use "Add to Queue" to save a generation for later.</div>
+        <div className="empty-note">Nothing queued — use "Add to Queue" to save a generation for later.</div>
       )}
       {open && queue.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

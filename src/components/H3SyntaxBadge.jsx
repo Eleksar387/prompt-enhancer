@@ -22,7 +22,7 @@ export default function H3SyntaxBadge({ text, mode, refImages = [], anchors = []
   }
 
   return (
-    <div style={{ marginTop: 6 }}>
+    <div className="mt-6">
       <button onClick={() => setOpen(o => !o)}
         style={{ fontSize: 12.5, color: ok ? 'var(--pe-warn)' : 'var(--pe-danger)', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textDecoration: 'underline dotted' }}>
         {ok ? '✓' : '⚠'} {issueCount} issue{issueCount === 1 ? '' : 's'} found {open ? '▾' : '▸'}
@@ -30,7 +30,7 @@ export default function H3SyntaxBadge({ text, mode, refImages = [], anchors = []
       {open && (
         <ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: 12.5, lineHeight: 1.6 }}>
           {errors.map((e, i) => <li key={`e${i}`} style={{ color: 'var(--pe-danger)' }}>{e}</li>)}
-          {warnings.map((w, i) => <li key={`w${i}`} style={{ color: 'var(--pe-warn)' }}>{w}</li>)}
+          {warnings.map((w, i) => <li key={`w${i}`} className="text-warn">{w}</li>)}
         </ul>
       )}
     </div>

@@ -14,7 +14,6 @@ const MAX_DIM = 1536
 const MAX_AUDIO_BYTES = 10 * 1024 * 1024
 const MAX_AUDIOS = 2   // H3's audio input: ref_audio_0 / ref_audio_1
 
-const cardLbl = { fontSize: 12, color: 'var(--pe-ink-3)', display: 'block', marginBottom: 2 }
 const cardGrid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 6 }
 const miniSel = { background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 6, padding: '5px 8px', color: 'var(--pe-ink)', fontSize: 13.5, outline: 'none', cursor: 'pointer' }
 const noteInput = { width: '100%', boxSizing: 'border-box', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 6, padding: '6px 9px', color: 'var(--pe-ink)', fontSize: 13.5, outline: 'none' }
@@ -297,7 +296,7 @@ function MinimaxRefPanel({
       onDragOver={onDragOver}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragOver(false) }}
     >
-      <div style={{ order: 0, minWidth: 0 }}>
+      <div className="stack-first">
         <div
           onClick={() => images.length < MAX_IMAGES && fileInputRef.current?.click()}
           title="Up to 6 images, each with a role and preservation strength. Click, or drag a file here."
@@ -328,31 +327,31 @@ function MinimaxRefPanel({
               )}
               <div style={cardGrid}>
                 <div>
-                  <label style={cardLbl}>Role</label>
+                  <label className="label-tiny">Role</label>
                   <RoleSelect value={im.role} captions={im.captions} onChange={roleId => updateImage(im.id, { role: roleId })}
                     title={`${MINIMAX_H3_REF_ROLES.find(r => r.id === im.role)?.hint || ''}${im.captions?.[im.role]
                       ? ' · already described for this role — the cached description will be reused'
                       : ' · not described for this role yet — a fresh AI description will be generated'}`} />
                 </div>
                 <div>
-                  <label style={cardLbl}>Preservation</label>
-                  <select style={{ ...miniSel, width: '100%' }} value={im.preserve} onChange={e => updateImage(im.id, { preserve: e.target.value })} title={MINIMAX_H3_PRESERVE_OPTIONS.find(p => p.id === im.preserve)?.hint}>
+                  <label className="label-tiny">Preservation</label>
+                  <select className="select-full" value={im.preserve} onChange={e => updateImage(im.id, { preserve: e.target.value })} title={MINIMAX_H3_PRESERVE_OPTIONS.find(p => p.id === im.preserve)?.hint}>
                     {MINIMAX_H3_PRESERVE_OPTIONS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
                   </select>
                 </div>
                 {im.role !== 'pose_composition' && (
                   <>
                     <div>
-                      <label style={cardLbl} title="One of the LoRAs activated under LoRA triggers">LoRA</label>
-                      <select style={{ ...miniSel, width: '100%' }} value={im.loraId || ''} onChange={e => updateImage(im.id, { loraId: e.target.value || null })}>
+                      <label className="label-tiny" title="One of the LoRAs activated under LoRA triggers">LoRA</label>
+                      <select className="select-full" value={im.loraId || ''} onChange={e => updateImage(im.id, { loraId: e.target.value || null })}>
                         <option value="">— none —</option>
                         {loraChoices.map(l => <option key={l.id} value={l.id}>{loraLabel(l)}</option>)}
                       </select>
                     </div>
                     <div>
-                      <label style={cardLbl}>Voice</label>
+                      <label className="label-tiny">Voice</label>
                       <select
-                        style={{ ...miniSel, width: '100%' }}
+                        className="select-full"
                         value={audios.find(a => a.subjectRef === im.hash)?.id || ''}
                         onChange={e => setImageVoice(im.hash, e.target.value)}
                       >
@@ -362,7 +361,7 @@ function MinimaxRefPanel({
                     </div>
                     {im.loraId && (
                       <div>
-                        <label style={cardLbl}>LoRA strength</label>
+                        <label className="label-tiny">LoRA strength</label>
                         <input
                           type="number" step="0.05" min="-2" max="2"
                           value={im.loraStrength ?? ''}
@@ -407,7 +406,7 @@ function MinimaxRefPanel({
 
       {onVideoChange ? <RefVideoBlock video={video} onChange={onVideoChange} manualMode={manualMode} library={videoLibraryProps} /> : <div style={{ order: 0 }} />}
 
-      <div style={{ order: 0, minWidth: 0 }}>
+      <div className="stack-first">
         <div
           onClick={() => audios.length < MAX_AUDIOS && audioInputRef.current?.click()}
           onDrop={onAudioDrop} onDragOver={e => e.preventDefault()}
@@ -431,9 +430,9 @@ function MinimaxRefPanel({
         <div style={{ order: 3, gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 8 }}>
           {audios.map((a, i) => (
             <div key={a.id || i} style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 14px', background: 'var(--pe-surface)', border: '1px solid var(--pe-accent-line)', borderRadius: 8 }}>
-              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <div className="row-center">
                 <span style={{ fontSize: 16 }}>🎙</span>
-                <div title={a.fileName} style={{ flex: '1 1 160px', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 13.5, color: 'var(--pe-ink-3)' }}>Audio {i + 1} · <span style={{ color: 'var(--pe-ink-3)' }}>{a.fileName}</span></div>
+                <div title={a.fileName} style={{ flex: '1 1 160px', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 13.5, color: 'var(--pe-ink-3)' }}>Audio {i + 1} · <span className="text-muted">{a.fileName}</span></div>
                 {onSaveAudioToVoiceLibrary && (
                   <button onClick={() => saveAudioToLibrary(a)} title="Save this sample to the voice library, for reuse in other generations"
                     style={{ padding: '5px 10px', borderRadius: 6, border: '1px solid var(--pe-accent-line)', background: 'var(--pe-accent-bg)', color: 'var(--pe-accent-ink)', fontSize: 13, cursor: 'pointer', flexShrink: 0 }}>
@@ -447,7 +446,7 @@ function MinimaxRefPanel({
               {/* The binding is set from the image's own card ("Voice" select
                   above) — this is just a read-only reflection so the audio
                   list stays scannable without hunting through every image. */}
-              <div style={{ fontSize: 13, color: 'var(--pe-ink-3)' }}>
+              <div className="note">
                 {(() => {
                   const linked = subjectBearing.find(im => im.hash === a.subjectRef)
                   const rm = refModSubjects.find(r => r.key === a.subjectRef)
@@ -464,8 +463,8 @@ function MinimaxRefPanel({
       {refModSubjects.length > 0 && (
         <div style={{ order: 3, gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 6 }}>
           {refModSubjects.map(rm => (
-            <div key={rm.key} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 13.5, color: 'var(--pe-ink-3)' }}>RefMod {rm.label}{rm.name ? ` · ${rm.name}` : ''} — Voice</span>
+            <div key={rm.key} className="row-center">
+              <span className="note-md">RefMod {rm.label}{rm.name ? ` · ${rm.name}` : ''} — Voice</span>
               <select style={{ ...miniSel }} value={audios.find(a => a.subjectRef === rm.key)?.id || ''}
                 onChange={e => setImageVoice(rm.key, e.target.value)}>
                 <option value="">— none —</option>
@@ -477,8 +476,8 @@ function MinimaxRefPanel({
       )}
       {audioError && <div style={{ order: 3, gridColumn: '1 / -1', fontSize: 13, color: 'var(--pe-danger)', lineHeight: 1.5 }}>{audioError}</div>}
 
-      <input ref={fileInputRef} type="file" accept="image/*" onChange={onFileChange} style={{ display: 'none' }} />
-      <input ref={audioInputRef} type="file" accept="audio/*" onChange={onAudioFileChange} style={{ display: 'none' }} />
+      <input ref={fileInputRef} type="file" accept="image/*" onChange={onFileChange} className="hidden" />
+      <input ref={audioInputRef} type="file" accept="audio/*" onChange={onAudioFileChange} className="hidden" />
     </div>
   )
 }

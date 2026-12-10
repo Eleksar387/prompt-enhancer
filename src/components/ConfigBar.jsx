@@ -25,15 +25,6 @@ function ConfigBar({ cfg, setCfg, models, modelStatus, reloadModels, onClearCapt
     else { setNotifyEnabled(false); setNotifyOn(false); setNotifyHint(perm === 'unsupported' ? 'This browser has no notifications.' : 'Blocked — allow notifications for this site in the browser settings.') }
   }
 
-  const inputStyle = {
-    width: '100%', boxSizing: 'border-box', background: 'var(--pe-surface)',
-    border: '1px solid var(--pe-line)', borderRadius: 7, padding: '8px 11px',
-    color: 'var(--pe-ink)', fontSize: 13, outline: 'none',
-  }
-  const lbl = {
-    fontSize: 13.5, color: 'var(--pe-ink-3)', textTransform: 'uppercase',
-    letterSpacing: '0.5px', display: 'block', marginBottom: 4,
-  }
   const presetBtn = (active) => ({
     padding: '4px 12px', borderRadius: 5, border: '1px solid',
     borderColor: active ? 'var(--pe-accent)' : 'var(--pe-line)',
@@ -86,8 +77,8 @@ function ConfigBar({ cfg, setCfg, models, modelStatus, reloadModels, onClearCapt
 
           {/* Provider presets */}
           <div>
-            <label style={lbl}>Provider</label>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <label className="label-field">Provider</label>
+            <div className="row-wrap">
               <button style={presetBtn(llamacpp)} onClick={() => switchProvider(LLAMACPP_BASE)}>
                 llama.cpp (local)
               </button>
@@ -111,9 +102,9 @@ function ConfigBar({ cfg, setCfg, models, modelStatus, reloadModels, onClearCapt
 
           {/* Base URL */}
           <div>
-            <label style={lbl}>Base URL (OpenAI-compatible)</label>
+            <label className="label-field">Base URL (OpenAI-compatible)</label>
             <input
-              style={inputStyle} value={cfg.base}
+              className="input-line" value={cfg.base}
               onChange={e => setCfg({ ...cfg, base: e.target.value })}
               placeholder={OLLAMA_BASE} spellCheck={false}
             />
@@ -121,60 +112,60 @@ function ConfigBar({ cfg, setCfg, models, modelStatus, reloadModels, onClearCapt
               {anthropic ? (
                 <>
                   Anthropic's OpenAI-compatible endpoint — use your{' '}
-                  <span style={{ color: 'var(--pe-accent-ink)' }}>Anthropic API key</span> below.
-                  Works with <span style={{ color: 'var(--pe-accent-ink)' }}>claude-sonnet-4-6</span>,{' '}
-                  <span style={{ color: 'var(--pe-accent-ink)' }}>claude-haiku-4-5-20251001</span>, etc.
+                  <span className="text-accent">Anthropic API key</span> below.
+                  Works with <span className="text-accent">claude-sonnet-4-6</span>,{' '}
+                  <span className="text-accent">claude-haiku-4-5-20251001</span>, etc.
                 </>
               ) : grok ? (
                 <>
                   xAI's OpenAI-compatible endpoint — use your{' '}
-                  <span style={{ color: 'var(--pe-accent-ink)' }}>xAI API key</span> below.
-                  Works with <span style={{ color: 'var(--pe-accent-ink)' }}>grok-4</span>,{' '}
-                  <span style={{ color: 'var(--pe-accent-ink)' }}>grok-3</span>, etc.
+                  <span className="text-accent">xAI API key</span> below.
+                  Works with <span className="text-accent">grok-4</span>,{' '}
+                  <span className="text-accent">grok-3</span>, etc.
                 </>
               ) : openrouter ? (
                 <>
                   OpenRouter's OpenAI-compatible endpoint — use your{' '}
-                  <span style={{ color: 'var(--pe-accent-ink)' }}>OpenRouter API key</span> below.
+                  <span className="text-accent">OpenRouter API key</span> below.
                   Model ids are provider-prefixed, e.g.{' '}
-                  <span style={{ color: 'var(--pe-accent-ink)' }}>anthropic/claude-sonnet-4-6</span>,{' '}
-                  <span style={{ color: 'var(--pe-accent-ink)' }}>openai/gpt-4o</span>,{' '}
-                  <span style={{ color: 'var(--pe-accent-ink)' }}>google/gemini-2.5-flash</span>.
+                  <span className="text-accent">anthropic/claude-sonnet-4-6</span>,{' '}
+                  <span className="text-accent">openai/gpt-4o</span>,{' '}
+                  <span className="text-accent">google/gemini-2.5-flash</span>.
                 </>
               ) : openuncensored ? (
                 <>
                   OpenUncensored's OpenAI-compatible endpoint — use your{' '}
-                  <span style={{ color: 'var(--pe-accent-ink)' }}>OpenUncensored API key</span> below.
+                  <span className="text-accent">OpenUncensored API key</span> below.
                   Model ids are plain, e.g.{' '}
-                  <span style={{ color: 'var(--pe-accent-ink)' }}>deepseek-v4.1-flash-1017-uncensored</span>.
+                  <span className="text-accent">deepseek-v4.1-flash-1017-uncensored</span>.
                   Not every model reads images; pick one that does as the Vision model.
                 </>
               ) : llamacpp ? (
                 <>
-                  llama.cpp's <span style={{ color: 'var(--pe-accent-ink)' }}>llama-server</span> at{' '}
-                  <span style={{ color: 'var(--pe-accent-ink)' }}>{LLAMACPP_BASE}</span>, e.g.{' '}
-                  <span style={{ color: 'var(--pe-accent-ink)' }}>llama-server -m model.gguf -c 16384 --port 8080</span>.
+                  llama.cpp's <span className="text-accent">llama-server</span> at{' '}
+                  <span className="text-accent">{LLAMACPP_BASE}</span>, e.g.{' '}
+                  <span className="text-accent">llama-server -m model.gguf -c 16384 --port 8080</span>.
                   The MiniMax H3 prompt needs about 16k context. Image inputs need a multimodal model
-                  (<span style={{ color: 'var(--pe-accent-ink)' }}>--mmproj</span>, or{' '}
-                  <span style={{ color: 'var(--pe-accent-ink)' }}>-hf</span> with a multimodal repo).
+                  (<span className="text-accent">--mmproj</span>, or{' '}
+                  <span className="text-accent">-hf</span> with a multimodal repo).
                 </>
               ) : langdock ? (
                 <>
                   Langdock's OpenAI-compatible endpoint, reached through this app's local dev-server
                   proxy — Langdock's own API has no browser CORS support, so it can't be called with
                   an absolute URL. Use your{' '}
-                  <span style={{ color: 'var(--pe-accent-ink)' }}>Langdock API key</span> below. The path
-                  segment after <span style={{ color: 'var(--pe-accent-ink)' }}>/openai/</span> picks the
-                  region — <span style={{ color: 'var(--pe-accent-ink)' }}>eu</span> (default) or{' '}
-                  <span style={{ color: 'var(--pe-accent-ink)' }}>us</span>, editable above. Model ids are
-                  plain, e.g. <span style={{ color: 'var(--pe-accent-ink)' }}>claude-sonnet-4-6</span>,{' '}
-                  <span style={{ color: 'var(--pe-accent-ink)' }}>gpt-4o-mini</span> — not provider-prefixed
+                  <span className="text-accent">Langdock API key</span> below. The path
+                  segment after <span className="text-accent">/openai/</span> picks the
+                  region — <span className="text-accent">eu</span> (default) or{' '}
+                  <span className="text-accent">us</span>, editable above. Model ids are
+                  plain, e.g. <span className="text-accent">claude-sonnet-4-6</span>,{' '}
+                  <span className="text-accent">gpt-4o-mini</span> — not provider-prefixed
                   like OpenRouter's.
                 </>
               ) : (
                 <>
-                  Ollama direct: <span style={{ color: 'var(--pe-accent-ink)' }}>{OLLAMA_BASE}</span> (needs{' '}
-                  <span style={{ color: 'var(--pe-accent-ink)' }}>OLLAMA_ORIGINS=*</span>).
+                  Ollama direct: <span className="text-accent">{OLLAMA_BASE}</span> (needs{' '}
+                  <span className="text-accent">OLLAMA_ORIGINS=*</span>).
                   Also works with Open WebUI or any OpenAI-compatible proxy.
                 </>
               )}
@@ -182,10 +173,10 @@ function ConfigBar({ cfg, setCfg, models, modelStatus, reloadModels, onClearCapt
           </div>
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <div style={{ flex: '1 1 220px' }}>
-              <label style={lbl}>{anthropic ? 'Anthropic API key' : grok ? 'xAI API key' : openrouter ? 'OpenRouter API key' : openuncensored ? 'OpenUncensored API key' : langdock ? 'Langdock API key' : llamacpp ? 'API key (only if started with --api-key)' : 'API key (Open WebUI / remote only)'}</label>
+            <div className="col-mid">
+              <label className="label-field">{anthropic ? 'Anthropic API key' : grok ? 'xAI API key' : openrouter ? 'OpenRouter API key' : openuncensored ? 'OpenUncensored API key' : langdock ? 'Langdock API key' : llamacpp ? 'API key (only if started with --api-key)' : 'API key (Open WebUI / remote only)'}</label>
               <input
-                style={inputStyle} value={cfg.apiKey}
+                className="input-line" value={cfg.apiKey}
                 onChange={e => setKey(e.target.value)}
                 placeholder={anthropic ? 'sk-ant-…' : grok ? 'xai-…' : openrouter ? 'sk-or-v1-…' : openuncensored ? 'ou-cus_…' : langdock ? 'your Langdock API key' : 'leave blank for a local server'}
                 type="password" spellCheck={false}
@@ -205,16 +196,16 @@ function ConfigBar({ cfg, setCfg, models, modelStatus, reloadModels, onClearCapt
               )}
             </div>
             <div style={{ width: 130 }}>
-              <label style={lbl}>Writer temp</label>
+              <label className="label-field">Writer temp</label>
               <input
-                style={inputStyle} type="number" min={0} max={2} step={0.05} value={cfg.temperature}
+                className="input-line" type="number" min={0} max={2} step={0.05} value={cfg.temperature}
                 onChange={e => setCfg({ ...cfg, temperature: parseFloat(e.target.value) || 0 })}
               />
             </div>
             <div style={{ width: 130 }}>
-              <label style={lbl}>Writer top_p</label>
+              <label className="label-field">Writer top_p</label>
               <input
-                style={inputStyle} type="number" min={0} max={1} step={0.05}
+                className="input-line" type="number" min={0} max={1} step={0.05}
                 value={cfg.topP ?? ''} placeholder="default"
                 title="Blank = provider default. Some Claude models reject temperature and top_p together (the app then retries without top_p)."
                 onChange={e => {
@@ -224,27 +215,27 @@ function ConfigBar({ cfg, setCfg, models, modelStatus, reloadModels, onClearCapt
               />
             </div>
             <div style={{ width: 150 }}>
-              <label style={lbl}>Max output tokens</label>
+              <label className="label-field">Max output tokens</label>
               <input
-                style={inputStyle} type="number" min={256} step={256} value={cfg.maxTokens}
+                className="input-line" type="number" min={256} step={256} value={cfg.maxTokens}
                 onChange={e => setCfg({ ...cfg, maxTokens: parseInt(e.target.value, 10) || 4096 })}
               />
             </div>
           </div>
           {grok && (
             <>
-              <div style={{ flex: '1 1 260px' }}>
-                <label style={lbl}>Grok image model <span style={{ color: 'var(--pe-ink-3)', fontWeight: 400 }}>· used by the 🎨 Render button on each result</span></label>
+              <div className="col-wide">
+                <label className="label-field">Grok image model <span className="text-muted-regular">· used by the 🎨 Render button on each result</span></label>
                 <input
-                  style={inputStyle} value={cfg.imageModel || ''}
+                  className="input-line" value={cfg.imageModel || ''}
                   onChange={e => setCfg({ ...cfg, imageModel: e.target.value })}
                   placeholder="grok-imagine-image-2.0" spellCheck={false}
                 />
               </div>
-              <div style={{ flex: '1 1 260px' }}>
-                <label style={lbl}>Grok video model <span style={{ color: 'var(--pe-ink-3)', fontWeight: 400 }}>· used by the 🎬 Render video button on each result</span></label>
+              <div className="col-wide">
+                <label className="label-field">Grok video model <span className="text-muted-regular">· used by the 🎬 Render video button on each result</span></label>
                 <input
-                  style={inputStyle} value={cfg.videoModel || ''}
+                  className="input-line" value={cfg.videoModel || ''}
                   onChange={e => setCfg({ ...cfg, videoModel: e.target.value })}
                   placeholder="grok-imagine-video-1.5" spellCheck={false}
                 />
@@ -252,28 +243,28 @@ function ConfigBar({ cfg, setCfg, models, modelStatus, reloadModels, onClearCapt
             </>
           )}
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <div style={{ flex: '1 1 220px' }}>
-              <label style={lbl}>Gemini API key <span style={{ color: 'var(--pe-ink-3)', fontWeight: 400 }}>· optional · enables 🎨 Render via Google on any backend</span></label>
+            <div className="col-mid">
+              <label className="label-field">Gemini API key <span className="text-muted-regular">· optional · enables 🎨 Render via Google on any backend</span></label>
               <input
-                style={inputStyle} value={cfg.geminiKey || ''}
+                className="input-line" value={cfg.geminiKey || ''}
                 onChange={e => setCfg({ ...cfg, geminiKey: e.target.value })}
                 placeholder="AIza…" type="password" spellCheck={false}
               />
             </div>
             <div style={{ width: 220 }}>
-              <label style={lbl}>Gemini image model</label>
+              <label className="label-field">Gemini image model</label>
               <input
-                style={inputStyle} value={cfg.geminiImageModel || ''}
+                className="input-line" value={cfg.geminiImageModel || ''}
                 onChange={e => setCfg({ ...cfg, geminiImageModel: e.target.value })}
                 placeholder="gemini-2.5-flash-image" spellCheck={false}
               />
             </div>
           </div>
           <div style={{ fontSize: 13, color: 'var(--pe-ink-3)', lineHeight: 1.5, marginTop: -4 }}>
-            With a key set, the <span style={{ color: 'var(--pe-accent-ink)' }}>🎨 Render</span> button on each result can generate or
-            edit images with Google's Gemini (<span style={{ color: 'var(--pe-accent-ink)' }}>gemini-2.5-flash-image</span>) — independent
+            With a key set, the <span className="text-accent">🎨 Render</span> button on each result can generate or
+            edit images with Google's Gemini (<span className="text-accent">gemini-2.5-flash-image</span>) — independent
             of the backend above. The key is stored only in your browser and sent only to{' '}
-            <span style={{ color: 'var(--pe-accent-ink)' }}>generativelanguage.googleapis.com</span>.
+            <span className="text-accent">generativelanguage.googleapis.com</span>.
           </div>
 
           {!cloud && (
@@ -285,7 +276,7 @@ function ConfigBar({ cfg, setCfg, models, modelStatus, reloadModels, onClearCapt
             </div>
           )}
 
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="row-center">
             <button
               onClick={reloadModels}
               style={{ padding: '7px 16px', borderRadius: 7, border: '1px solid var(--pe-accent-line)', background: 'var(--pe-accent-bg)', color: 'var(--pe-accent-ink)', fontSize: 13.5, fontWeight: 600, cursor: 'pointer' }}
@@ -303,14 +294,14 @@ function ConfigBar({ cfg, setCfg, models, modelStatus, reloadModels, onClearCapt
             )}
           </div>
 
-          <label style={{ fontSize: 13, color: 'var(--pe-ink-3)', display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}
+          <label className="toggle-label"
             title="MiniMax H3 only: adds a creative-direction block to the writer prompt (one visible turn, one concrete detail, a motivated camera, dialogue that does work, sound as a beat). Off = the previous prompt, unchanged. Edit the rules in src/craft.js.">
             <input type="checkbox" checked={cfg.craftRules !== false} onChange={e => setCfg({ ...cfg, craftRules: e.target.checked })} />
             🎬 Creative craft rules for MiniMax H3 prompts
           </label>
 
           {!cloud && !llamacpp && (
-            <label style={{ fontSize: 13, color: 'var(--pe-ink-3)', display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}
+            <label className="toggle-label"
               title="After a generation finishes, asks Ollama to evict every model it has loaded (keep_alive 0) so the RAM/VRAM is free for other work. Evicts all loaded Ollama models, not just this app's; the next generation has to reload the model, so it starts slower.">
               <input type="checkbox" checked={!!cfg.unloadAfter} onChange={e => setCfg({ ...cfg, unloadAfter: e.target.checked })} />
               🧹 Unload local Ollama model(s) after generation (frees RAM)
@@ -318,11 +309,11 @@ function ConfigBar({ cfg, setCfg, models, modelStatus, reloadModels, onClearCapt
           )}
 
           {notifySupported() && (
-            <label style={{ fontSize: 13, color: 'var(--pe-ink-3)', display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}
+            <label className="toggle-label"
               title="Shows a desktop notification when a prompt, script or queue run finishes while this tab is in the background.">
               <input type="checkbox" checked={notifyOn} onChange={e => toggleNotify(e.target.checked)} />
               🔔 Notify when a prompt is finished (while this tab is in the background)
-              {notifyHint && <span style={{ color: 'var(--pe-warn)' }}>{notifyHint}</span>}
+              {notifyHint && <span className="text-warn">{notifyHint}</span>}
             </label>
           )}
 

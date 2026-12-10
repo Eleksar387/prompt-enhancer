@@ -19,7 +19,7 @@ export default function MegapixelsPicker({ value, onChange, preset = null, compa
           title="Sent to the workflow's Resolution Selector node (0.1–16). Blank uses the default."
           style={{ width: 70, boxSizing: 'border-box', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 7, padding: '6px 10px', color: 'var(--pe-ink)', fontSize: 13.5, outline: 'none' }}
         />
-        {size && <span style={{ fontSize: 13, color: 'var(--pe-ink-3)' }}>→ {size.width}×{size.height}</span>}
+        {size && <span className="note">→ {size.width}×{size.height}</span>}
       </div>
     </div>
   )

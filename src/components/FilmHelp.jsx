@@ -1,7 +1,7 @@
 // Step-by-step guide for the iterative film (German; button names stay as in the UI).
 const SECTIONS = [
   ['Vorbereitung (jedes Mal)', [
-    'ComfyUI läuft mit dem Workflow „H3_chain_boudoir_ref2va (Copy)“. Dieser Tab bleibt offen und war zuletzt der aktive.',
+    'ComfyUI läuft mit dem Workflow „H3_chain_boudoir_ref2va_MemOpt_v2-mc093“. Dieser Tab bleibt offen und war zuletzt der aktive.',
     'In der App ist das Ziel MiniMax H3 gewählt.',
     'Referenzen lädst du in der App, nicht in ComfyUI: Modus Reference mit deinen Bildern (je mit Rolle) und optional einer Stimme. Reiner Text geht auch.',
     'Aspect Ratio und Megapixel jetzt einstellen: Sie werden mit dem ersten Senden für den ganzen Film festgelegt.',
@@ -32,8 +32,8 @@ const SECTIONS = [
     '„🎬 Preview the film so far“ klebt die behaltenen Takes in Testauflösung zu einer neuen Datei zusammen (nichts wird überschrieben). Das ist nur eine Vorschau, nicht der fertige Film.',
   ]],
   ['Abschließen und hochskalieren (in ComfyUI)', [
-    'Workflow „H3_chain_boudoir_ref2va (Copy)_v2-upscale.json“ öffnen.',
-    'Dieselben Referenzbilder und dieselbe Stimme wie im Film in die Load-Nodes laden. LoRAs/RefMods einschalten, falls der Film sie nutzte.',
+    'Workflow „H3_chain_boudoir_ref2va (Copy)_v3-mc093.json“ öffnen.',
+    'Referenzen, Stimme und LoRAs stecken in jedem Clip, du musst nichts nachladen. Nur bei Clips von vor Motion Context 0.9: dieselben Bilder und Stimme in die Load-Nodes laden, LoRAs/RefMods einschalten und „Apply H3 RefMod“ (conditioning) mit H3 Chain Upscale verbinden.',
     'Im Panel „H3 Chain Upscale“ unter Chain den Ordner h3_context_pe/film-<id>/scene-N wählen. Die Film-ID steckt im Ordnernamen unter output\\h3_context_pe\\.',
     '„Upscale“ klicken. Wenn alle Clips fertig sind, steht auf dem Knopf „Create movie“: einmal klicken.',
     'Bei mehreren Szenen für jede Szene wiederholen. Die Szenen-Filme musst du dann selbst zusammenfügen (dafür gibt es in der App noch keinen Knopf).',

@@ -9,7 +9,6 @@ import VideoLibraryGallery from './VideoLibraryGallery'
 import { addSlot } from './Modal'
 
 const field = { padding: '5px 8px', borderRadius: 6, border: '1px solid var(--pe-line)', background: 'var(--pe-surface)', color: 'var(--pe-ink)', fontSize: 13 }
-const button = { padding: '5px 10px', borderRadius: 6, border: '1px solid var(--pe-line)', background: 'var(--pe-surface)', color: 'var(--pe-ink-2)', fontSize: 13, cursor: 'pointer' }
 
 // The saved full description of this clip. `previous` is the
 // text before the last save, for undo.
@@ -29,9 +28,9 @@ function SavedDescription({ stored, draft, setDraft, onSave }) {
       <textarea style={{ ...field, width: '100%', boxSizing: 'border-box', minHeight: 130, resize: 'vertical', fontFamily: 'inherit' }}
         aria-label="Saved video description" value={draft} onChange={e => setDraft(e.target.value)} placeholder="— not described yet — (MOTION: / CAMERA: / CUTS: / APPEARANCE: / SETTING:)" />
       <div style={{ display: 'flex', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
-        <button type="button" style={button} disabled={draft.trim() === stored} onClick={() => save(draft.trim())}>Save description</button>
-        {stored && <button type="button" style={button} title="Clears it, so the next run asks the vision model" onClick={() => save('')}>Describe again</button>}
-        {previous !== undefined && <button type="button" style={button} onClick={() => save(previous)}>↶ Undo description change</button>}
+        <button type="button" className="btn-plain" disabled={draft.trim() === stored} onClick={() => save(draft.trim())}>Save description</button>
+        {stored && <button type="button" className="btn-plain" title="Clears it, so the next run asks the vision model" onClick={() => save('')}>Describe again</button>}
+        {previous !== undefined && <button type="button" className="btn-plain" onClick={() => save(previous)}>↶ Undo description change</button>}
       </div>
       {error && <div style={{ fontSize: 13, color: 'var(--pe-danger)', marginTop: 4 }}>{error}</div>}
     </div>
@@ -82,7 +81,7 @@ export default function RefVideoBlock({ video, onChange, manualMode = false, lib
   // image and voice slots) and, once a clip is attached, its full-width card.
   return (
     <div style={{ display: 'contents' }}>
-      <div style={{ order: 0, minWidth: 0 }}>
+      <div className="stack-first">
         <div
           onClick={() => inputRef.current?.click()}
           onDragOver={e => e.preventDefault()}
@@ -98,10 +97,10 @@ export default function RefVideoBlock({ video, onChange, manualMode = false, lib
         <div style={{ order: 2, gridColumn: '1 / -1', minWidth: 0 }}>
           {video && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 14px', background: 'var(--pe-surface)', border: '1px solid var(--pe-accent-line)', borderRadius: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <div style={{ flex: 1, fontSize: 13.5, color: 'var(--pe-ink-3)' }}>Video 1 · {video.fileName} · {Number(video.duration).toFixed(1)} s</div>
-            <button type="button" style={button} onClick={() => inputRef.current?.click()}>Replace</button>
-            <button type="button" style={{ ...button, border: '1px solid var(--pe-danger-line)', background: 'var(--pe-danger-bg)', color: 'var(--pe-danger)' }} onClick={() => swap(null)}>Remove</button>
+          <div className="row-center">
+            <div className="note-grow">Video 1 · {video.fileName} · {Number(video.duration).toFixed(1)} s</div>
+            <button type="button" className="btn-plain" onClick={() => inputRef.current?.click()}>Replace</button>
+            <button type="button" className="btn-plain" style={{ border: '1px solid var(--pe-danger-line)', background: 'var(--pe-danger-bg)', color: 'var(--pe-danger)' }} onClick={() => swap(null)}>Remove</button>
           </div>
           <video key={hash} controls muted preload="metadata" src={`data:${video.mediaType};base64,${video.base64}`} style={{ width: '100%', maxHeight: 240, borderRadius: 6, background: '#000' }} />
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 13, color: 'var(--pe-ink-3)' }}>
@@ -131,10 +130,10 @@ export default function RefVideoBlock({ video, onChange, manualMode = false, lib
               <SavedDescription key={hash} stored={stored} draft={draft} setDraft={setDraft}
                 onSave={(text) => library.onSaveDescription(hash, text)} />
               {stored && (sent
-                ? <div style={{ fontSize: 13, color: 'var(--pe-ink-3)' }}><strong>Sent to the writer:</strong> {sent}</div>
+                ? <div className="note"><strong>Sent to the writer:</strong> {sent}</div>
                 : <div style={{ fontSize: 13, color: 'var(--pe-warn)' }}>⚠ {REF_VIDEO_UNSPLIT_MESSAGE}</div>)}
               <div>
-                <button type="button" style={button} disabled={kept} onClick={keep}>{kept ? '✓ In library' : '💾 Save video + description'}</button>
+                <button type="button" className="btn-plain" disabled={kept} onClick={keep}>{kept ? '✓ In library' : '💾 Save video + description'}</button>
               </div>
             </>
           )}
@@ -142,12 +141,12 @@ export default function RefVideoBlock({ video, onChange, manualMode = false, lib
         </div>
           )}
           {previous !== undefined && (
-            <button type="button" style={{ ...button, marginTop: 6 }} onClick={() => swap(previous)}>↶ Undo video change</button>
+            <button type="button" className="btn-plain" style={{ marginTop: 6 }} onClick={() => swap(previous)}>↶ Undo video change</button>
           )}
-          {error && <div style={{ fontSize: 13, color: 'var(--pe-danger)', marginTop: 6 }}>{error}</div>}
+          {error && <div className="error-line">{error}</div>}
         </div>
       )}
-      <input ref={inputRef} type="file" accept="video/*" aria-label="Reference video file" style={{ display: 'none' }}
+      <input ref={inputRef} type="file" accept="video/*" aria-label="Reference video file" className="hidden"
         onChange={e => { add(e.target.files[0]); e.target.value = '' }} />
     </div>
   )

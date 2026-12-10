@@ -108,7 +108,7 @@ function RefineBar({ busy, canUndo, error, onRefine, onUndo }) {
   const [draft, setDraft] = useState('')
   const go = () => { if (draft.trim() && !busy) { onRefine(draft); setDraft('') } }
   return (
-    <div style={{ marginTop: 8 }}>
+    <div className="mt-8">
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <input value={draft} onChange={e => setDraft(e.target.value)} disabled={busy}
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); go() } }}
@@ -125,7 +125,7 @@ function RefineBar({ busy, canUndo, error, onRefine, onUndo }) {
           </button>
         )}
       </div>
-      {error && <div style={{ marginTop: 6, fontSize: 13, color: 'var(--pe-danger)' }}>Refine failed: {error}</div>}
+      {error && <div className="error-line">Refine failed: {error}</div>}
     </div>
   )
 }
@@ -2065,11 +2065,11 @@ export default function App() {
       preset={ratioPickerShown ? selectedRatio : null} />
   )
   const ratioPicker = tcaps.ratioPicker ? (
-    <div style={{ marginBottom: 14 }}>
-      <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+    <div className="mb-14">
+      <label className="label-section">
         Aspect Ratio <Hint>no exact frame to derive it from — pick one explicitly</Hint>
       </label>
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+      <div className="row-wrap">
         {t.resolutions.map(p => (
           <button key={p.id} onClick={() => setH3RatioId(p.id)} title={p.note} style={btn(selectedRatio.id === p.id)}>{aspectParts(p).token}</button>
         ))}
@@ -2288,9 +2288,9 @@ export default function App() {
   // before this existed, since exactly one of the two render sites fires.
   const frameModeHint = (t.frameModeOptions || DEFAULT_FRAME_MODE_OPTIONS).find(o => o.id === frameMode)?.hint
   const frameModePicker = show.frameMode ? (
-    <div style={{ marginBottom: 14 }}>
-      <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Image Input{frameModeHint && <Hint key={frameMode}>{frameModeHint}</Hint>}</label>
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+    <div className="mb-14">
+      <label className="label-section">Image Input{frameModeHint && <Hint key={frameMode}>{frameModeHint}</Hint>}</label>
+      <div className="row-wrap">
         {(t.frameModeOptions || DEFAULT_FRAME_MODE_OPTIONS).map(o => (
           <button key={o.id} onClick={() => switchMode(o.id)} style={btn(frameMode === o.id)}>{o.label}</button>
         ))}
@@ -2350,8 +2350,8 @@ export default function App() {
   ) : null
 
   const outputBlock = (
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Output</label>
+      <div className="mb-18">
+        <label className="label-section">Output</label>
         <div style={{ display: 'flex', gap: 6 }}>
           {OUTPUT_COUNT_OPTIONS.map(o => (
             <button key={o.value} onClick={() => setOutputCount(o.value)} style={btn(outputCount === o.value)}>{o.label}</button>
@@ -2361,9 +2361,9 @@ export default function App() {
       </div>
   )
   const durationBlock = (show.duration && (
-        <div style={{ marginBottom: 18 }}>
-          <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Duration<Hint>{t.durationHint || (<>Sweet spot: <span style={{ color: 'var(--pe-accent-ink)' }}>≤10s renders cleanest</span>. 12–20s can show subject drift — consider the Extend workflow (e.g. 8s + 8s) for longer clips.</>)}</Hint></label>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <div className="mb-18">
+          <label className="label-section">Duration<Hint>{t.durationHint || (<>Sweet spot: <span className="text-accent">≤10s renders cleanest</span>. 12–20s can show subject drift — consider the Extend workflow (e.g. 8s + 8s) for longer clips.</>)}</Hint></label>
+          <div className="row-wrap">
             {(t.durations || DURATION_OPTIONS).map(o => (
               <button key={o.value} onClick={() => setDuration(o.value)} style={btn(duration === o.value)}>{o.label}</button>
             ))}
@@ -2371,9 +2371,9 @@ export default function App() {
         </div>
       ))
   const styleBlock = (!manualUI && (
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t.type === 'image' ? 'Style' : 'Scene Style'}</label>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+      <div className="mb-18">
+        <label className="label-section">{t.type === 'image' ? 'Style' : 'Scene Style'}</label>
+        <div className="row-wrap">
           {STYLE_OPTIONS.map(o => (
             <button key={o.id} onClick={() => setStyle(o.id)} title={o.hint} style={btn(style === o.id)}>{o.label}</button>
           ))}
@@ -2381,9 +2381,9 @@ export default function App() {
       </div>
       ))
   const creativityBlock = (!manualUI && (
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t.type === 'image' ? 'Image Fidelity' : 'Creativity'}</label>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+      <div className="mb-18">
+        <label className="label-section">{t.type === 'image' ? 'Image Fidelity' : 'Creativity'}</label>
+        <div className="row-wrap">
           {CREATIVITY_OPTIONS.map(o => (
             <button key={o.id} onClick={() => setCreativity(o.id)} title={o.hint} style={btn(creativity === o.id)}>{o.label}</button>
           ))}
@@ -2398,9 +2398,9 @@ export default function App() {
       </div>
       ))
   const lengthBlock = (!manualUI && (
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Prompt Length</label>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+      <div className="mb-18">
+        <label className="label-section">Prompt Length</label>
+        <div className="row-wrap">
           {PROMPT_LENGTH_OPTIONS.map(o => (
             <button key={o.id} onClick={() => setPromptLength(o.id)} title={o.hint} style={btn(promptLength === o.id)}>{o.label}</button>
           ))}
@@ -2408,7 +2408,7 @@ export default function App() {
       </div>
       ))
   const sceneBlock = (
-      <div style={{ marginBottom: 18 }}>
+      <div className="mb-18">
         <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
           {sceneLabel}{' '}
           {sceneHint && <Hint>{sceneHint.replace(/^\(|\)$/g, '')}</Hint>}
@@ -2441,7 +2441,7 @@ export default function App() {
         </div>
         <textarea value={scene} onChange={e => setScene(e.target.value)} placeholder={scenePlaceholder} rows={manualUI ? 10 : 4}
           style={{ width: '100%', boxSizing: 'border-box', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '12px 14px', color: 'var(--pe-ink)', fontSize: 14, resize: 'vertical', outline: 'none', lineHeight: 1.6, transition: 'border-color 0.15s', fontFamily: manualUI ? 'ui-monospace, SFMono-Regular, Menlo, monospace' : 'inherit' }}
-          onFocus={e => e.target.style.borderColor = 'var(--pe-accent)'} onBlur={e => e.target.style.borderColor = 'var(--pe-line)'} />
+ />
         {manualUI && (
           <div style={{ fontSize: 12.5, color: 'var(--pe-ink-3)', marginTop: 6, lineHeight: 1.5 }}>
             Tags: {frameMode === 'ref' ? MANUAL_H3_LEGEND_REF : MANUAL_H3_LEGEND_DEFAULT}
@@ -2457,13 +2457,13 @@ export default function App() {
       </div>
   )
   const avoidBlock = (!manualUI && (
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+      <div className="mb-18">
+        <label className="label-section">
           Avoid <Hint>optional — things to keep out of the result, e.g. "text, watermark", or a likely mistake to correct, e.g. "blue car", "horse in background"</Hint>
         </label>
         <textarea value={negative} onChange={e => setNegative(e.target.value)} placeholder="e.g. text, watermark, blue car, horse in background" rows={1}
-          style={{ width: '100%', boxSizing: 'border-box', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '10px 14px', color: 'var(--pe-ink)', fontSize: 14, resize: 'vertical', outline: 'none', lineHeight: 1.5, transition: 'border-color 0.15s' }}
-          onFocus={e => e.target.style.borderColor = 'var(--pe-accent)'} onBlur={e => e.target.style.borderColor = 'var(--pe-line)'} />
+          className="textarea-card"
+ />
       </div>
       ))
   const loraBlock = (targetTakesLoras(target) && (
@@ -2489,11 +2489,11 @@ export default function App() {
             VISION_PROMPT_SCRIPTWRITER)} />
       ))
   const spokenBlock = (show.spokenLang && !manualUI && (
-        <div style={{ marginBottom: 18 }}>
-          <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+        <div className="mb-18">
+          <label className="label-section">
             Spoken Language <Hint>the language everyone in the video speaks — dialogue you type is translated into it</Hint>
           </label>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <div className="row-wrap">
             {SPOKEN_LANGUAGES.map(l => (
               <button key={l.id} onClick={() => setSpokenLangId(l.id)} style={btn(spokenLangId === l.id)} title={l.label}>{l.short}</button>
             ))}
@@ -2501,13 +2501,13 @@ export default function App() {
         </div>
       ))
   const dialogueBlock = (show.dialogue && !manualUI && (
-        <div style={{ marginBottom: 18 }}>
-          <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+        <div className="mb-18">
+          <label className="label-section">
             Dialogue <Hint>optional — spoken aloud; needs 8s+ for more than a few words</Hint>
           </label>
           <textarea value={dialogue} onChange={e => setDialogue(e.target.value)} placeholder="Exact words to be spoken, e.g.  We need to leave. Now." rows={2}
-            style={{ width: '100%', boxSizing: 'border-box', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '10px 14px', color: 'var(--pe-ink)', fontSize: 14, resize: 'vertical', outline: 'none', lineHeight: 1.5, transition: 'border-color 0.15s' }}
-            onFocus={e => e.target.style.borderColor = 'var(--pe-accent)'} onBlur={e => e.target.style.borderColor = 'var(--pe-line)'} />
+            className="textarea-card"
+ />
           {dialogue.trim() && (() => {
             const b = syllableBudget(duration, dialogue, show.spokenLang ? spokenLangId : null)
             const over = b.max != null && b.count > b.max
@@ -2524,23 +2524,23 @@ export default function App() {
           <input value={delivery} onChange={e => setDelivery(e.target.value)}
             placeholder="Delivery / voice / accent (optional) — e.g. calm and slow, urgent whisper, British accent"
             style={{ width: '100%', boxSizing: 'border-box', marginTop: 8, background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '9px 14px', color: 'var(--pe-ink)', fontSize: 13, outline: 'none', transition: 'border-color 0.15s' }}
-            onFocus={e => e.target.style.borderColor = 'var(--pe-accent)'} onBlur={e => e.target.style.borderColor = 'var(--pe-line)'} />
+ />
         </div>
       ))
   const soundBlock = (tcaps.audioFields && (
-        <div style={{ marginBottom: 18 }}>
-          <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+        <div className="mb-18">
+          <label className="label-section">
             Ambient Sound <Hint>{manualUI ? 'Required in Manual mode — nothing invents this; type "silence" for none' : 'optional — overall_soundscape: ambience, physical sounds; leave blank to let the writer invent it'}</Hint>
           </label>
           <textarea value={soundscape} onChange={e => setSoundscape(e.target.value)} placeholder="e.g. steady ventilation hum, quiet servo motors, a soft mechanical click" rows={2}
-            style={{ width: '100%', boxSizing: 'border-box', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '10px 14px', color: 'var(--pe-ink)', fontSize: 14, resize: 'vertical', outline: 'none', lineHeight: 1.5, transition: 'border-color 0.15s' }}
-            onFocus={e => e.target.style.borderColor = 'var(--pe-accent)'} onBlur={e => e.target.style.borderColor = 'var(--pe-line)'} />
+            className="textarea-card"
+ />
           <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', margin: '14px 0 8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             Music <Hint>optional — non_diegetic_music, audience-only; leave blank to let the writer decide, or type "none" for silence</Hint>
           </label>
           <textarea value={music} onChange={e => setMusic(e.target.value)} placeholder='e.g. sparse electronic pulse, moderate tempo, restrained low synth bass — or "none"' rows={2}
-            style={{ width: '100%', boxSizing: 'border-box', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '10px 14px', color: 'var(--pe-ink)', fontSize: 14, resize: 'vertical', outline: 'none', lineHeight: 1.5, transition: 'border-color 0.15s' }}
-            onFocus={e => e.target.style.borderColor = 'var(--pe-accent)'} onBlur={e => e.target.style.borderColor = 'var(--pe-line)'} />
+            className="textarea-card"
+ />
         </div>
       ))
 
@@ -2572,8 +2572,8 @@ export default function App() {
       <div style={{ gridColumn: '1', display: 'flex', flexDirection: 'column', background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 12, padding: 20 }}>
 
       {/* Target */}
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Generate for</label>
+      <div className="mb-18">
+        <label className="label-section">Generate for</label>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           {RAIL_GROUPS.map((grp, gi) => (
             <div key={grp.label} style={{
@@ -2608,11 +2608,11 @@ export default function App() {
       </div>
 
       {/* Project — tags each new generation so History can group them */}
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-          Project <span style={{ color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0 }}>· new generations are saved here</span>
+      <div className="mb-18">
+        <label className="label-section">
+          Project <span className="label-aside">· new generations are saved here</span>
         </label>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className="row-center">
           <select
             value={activeProject}
             onChange={e => { e.target.value === '__new__' ? createProject() : setActiveProject(e.target.value) }}
@@ -2633,8 +2633,8 @@ export default function App() {
       {/* Models */}
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
         <div style={{ flex: '1 1 240px' }}>
-          <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Writer model <span style={{ color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0 }}>· builds the prompt</span>
+          <label className="label-section">
+            Writer model <span className="label-aside">· builds the prompt</span>
           </label>
           {models.length > 0
             ? <ModelSelect models={models} value={writerModel} onChange={e => { setWriterModel(e.target.value); rememberModel('writer', e.target.value) }} />
@@ -2642,8 +2642,8 @@ export default function App() {
         </div>
         {showImage && (
           <div style={{ flex: '1 1 240px' }}>
-            <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              Vision model <span style={{ color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0 }}>· reads image inputs</span>
+            <label className="label-section">
+              Vision model <span className="label-aside">· reads image inputs</span>
             </label>
             {models.length > 0
               ? <ModelSelect models={models} value={visionModel} onChange={e => { setVisionModel(e.target.value); rememberModel('vision', e.target.value) }} />
@@ -2652,7 +2652,7 @@ export default function App() {
         )}
       </div>
 
-      <div style={{ marginTop: 4 }}>
+      <div className="mt-4">
         <ConfigBar cfg={cfg} setCfg={setCfg} models={models} modelStatus={modelStatus}
           reloadModels={configActions.reloadModels} onClearCaptionCache={configActions.clearCaptionCache} />
       </div>
@@ -2704,7 +2704,7 @@ export default function App() {
               {outputBlock}
             </div>
             {/* an input image sets the ratio: no ratio buttons, megapixels still apply */}
-            {ratioPickerShown ? ratioPicker : <div style={{ marginBottom: 14 }}>{megapixelsPicker}</div>}
+            {ratioPickerShown ? ratioPicker : <div className="mb-14">{megapixelsPicker}</div>}
           </div>
           {frameModePicker}
           {imageInputBlock}
@@ -2782,10 +2782,10 @@ export default function App() {
               <span style={{ display: 'inline-block', transition: 'transform 0.2s', transform: admin.systemOpen ? 'rotate(90deg)' : 'rotate(0deg)' }}>▶</span>
               System Prompt
             </span>
-            <span style={{ fontSize: 13.5, color: 'var(--pe-ink-3)' }}>editable · sent on every generation</span>
+            <span className="note-md">editable · sent on every generation</span>
           </button>
           {admin.systemOpen && (
-            <div style={{ marginTop: 12 }}>
+            <div className="mt-12">
               <textarea value={admin.system} onChange={e => admin.setSystem(e.target.value)} rows={12}
                 style={{ width: '100%', boxSizing: 'border-box', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '10px 12px', color: 'var(--pe-ink-2)', fontSize: 13.5, fontFamily: 'monospace', resize: 'vertical', outline: 'none', lineHeight: 1.5 }} />
               <button onClick={() => admin.setSystem(systemPromptFor(t, frameMode, cfg.craftRules !== false, effectiveWriter) + videoAddendum)} style={{ marginTop: 6, fontSize: 13, color: 'var(--pe-ink-3)', background: 'none', border: '1px solid var(--pe-line)', borderRadius: 5, padding: '3px 10px', cursor: 'pointer' }}>Reset to default</button>
@@ -2824,7 +2824,7 @@ export default function App() {
       <div style={{ position: 'sticky', bottom: 0, zIndex: 5, background: 'var(--pe-bg)', paddingBottom: 12, borderTop: '1px solid var(--pe-line)' }}>
       {/* Global error */}
       {globalError && (
-        <div style={{ marginTop: 10, padding: '12px 14px', background: 'var(--pe-danger-bg)', border: '1px solid var(--pe-danger-line)', borderRadius: 8, fontSize: 13, color: 'var(--pe-danger)' }}>{globalError}</div>
+        <div className="alert-danger-below">{globalError}</div>
       )}
       {/* Generate button */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'stretch' }}>
@@ -2863,10 +2863,10 @@ export default function App() {
           <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             👁 vision description{effectiveVision ? ` · ${effectiveVision}` : ''}
             {visionStats?.condensed && (
-              <span style={{ color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0 }}> · condensed for the writer</span>
+              <span className="label-aside"> · condensed for the writer</span>
             )}
             {visionStats && (visionStats.fromCache + visionStats.fresh + (visionStats.reused || 0) > 0) && (
-              <span style={{ color: 'var(--pe-ink-3)', textTransform: 'none', letterSpacing: 0 }}> · {visionStats.reused ? (visionStats.fromCache + visionStats.fresh ? `${visionStats.reused} reused, ${visionStats.fromCache} cached, ${visionStats.fresh} described` : `reused from history`) : `${visionStats.fromCache} cached, ${visionStats.fresh} described`}</span>
+              <span className="label-aside"> · {visionStats.reused ? (visionStats.fromCache + visionStats.fresh ? `${visionStats.reused} reused, ${visionStats.fromCache} cached, ${visionStats.fresh} described` : `reused from history`) : `${visionStats.fromCache} cached, ${visionStats.fresh} described`}</span>
             )}
             {caption !== savedCaption && (
               <span style={{ color: 'var(--pe-accent-ink)', textTransform: 'none', letterSpacing: 0 }}> · edited</span>
@@ -2901,36 +2901,36 @@ export default function App() {
             <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, fontSize: 13, color: 'var(--pe-ink-3)' }}>
               <span style={{ textTransform: 'uppercase', letterSpacing: '0.5px' }}>🎨 Render</span>
               {grokRenderOn && geminiRenderOn && (
-                <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                <label className="row-check">
                   via
-                  <select value={render.provider} onChange={e => render.setProvider(e.target.value)} style={{ ...selStyle, width: 'auto', padding: '3px 6px', fontSize: 13 }}>
+                  <select value={render.provider} onChange={e => render.setProvider(e.target.value)} className="select-inline">
                     <option value="grok">Grok</option>
                     <option value="gemini">Gemini</option>
                   </select>
                 </label>
               )}
-              <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <label className="row-check">
                 aspect
-                <select value={render.imageAspect} onChange={e => render.setImageAspect(e.target.value)} style={{ ...selStyle, width: 'auto', padding: '3px 6px', fontSize: 13 }}>
+                <select value={render.imageAspect} onChange={e => render.setImageAspect(e.target.value)} className="select-inline">
                   {GROK_IMAGE_RESOLUTIONS.map(r => <option key={r.id} value={r.ar}>{r.label}</option>)}
                 </select>
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <label className="row-check">
                 count
-                <select value={render.imageCount} onChange={e => render.setImageCount(parseInt(e.target.value, 10) || 1)} style={{ ...selStyle, width: 'auto', padding: '3px 6px', fontSize: 13 }}>
+                <select value={render.imageCount} onChange={e => render.setImageCount(parseInt(e.target.value, 10) || 1)} className="select-inline">
                   {[1, 2, 3, 4].map(n => <option key={n} value={n}>{n}</option>)}
                 </select>
               </label>
               {imgProvider === 'grok' && (
-                <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                <label className="row-check">
                   resolution
-                  <select value={render.imageResolution} onChange={e => render.setImageResolution(e.target.value)} style={{ ...selStyle, width: 'auto', padding: '3px 6px', fontSize: 13 }}>
+                  <select value={render.imageResolution} onChange={e => render.setImageResolution(e.target.value)} className="select-inline">
                     <option value="1k">1K</option>
                     <option value="2k">2K</option>
                   </select>
                 </label>
               )}
-              <span style={{ color: 'var(--pe-ink-3)' }}>
+              <span className="text-muted">
                 model: {imgProvider === 'gemini'
                   ? (cfg.geminiImageModel || 'gemini-2.5-flash-image')
                   : (cfg.imageModel || 'grok-imagine-image-2.0')} · set in ⚙ Backend
@@ -2942,33 +2942,33 @@ export default function App() {
             {isGrok(cfg.base) && (
             <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, fontSize: 13, color: 'var(--pe-ink-3)' }}>
               <span style={{ textTransform: 'uppercase', letterSpacing: '0.5px' }}>🎬 Grok video</span>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <label className="row-check">
                 duration
-                <select value={render.videoDuration} onChange={e => render.setVideoDuration(parseInt(e.target.value, 10) || 8)} style={{ ...selStyle, width: 'auto', padding: '3px 6px', fontSize: 13 }}>
+                <select value={render.videoDuration} onChange={e => render.setVideoDuration(parseInt(e.target.value, 10) || 8)} className="select-inline">
                   {Array.from({ length: 15 }, (_, n) => n + 1).map(n => <option key={n} value={n}>{n}s</option>)}
                 </select>
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <label className="row-check">
                 resolution
-                <select value={render.videoResolution} onChange={e => render.setVideoResolution(e.target.value)} style={{ ...selStyle, width: 'auto', padding: '3px 6px', fontSize: 13 }}>
+                <select value={render.videoResolution} onChange={e => render.setVideoResolution(e.target.value)} className="select-inline">
                   <option value="480p">480p</option>
                   <option value="720p">720p</option>
                   <option value="1080p">1080p</option>
                 </select>
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <label className="row-check">
                 aspect
-                <select value={render.videoAspect} onChange={e => render.setVideoAspect(e.target.value)} style={{ ...selStyle, width: 'auto', padding: '3px 6px', fontSize: 13 }}>
+                <select value={render.videoAspect} onChange={e => render.setVideoAspect(e.target.value)} className="select-inline">
                   {GROK_IMAGE_RESOLUTIONS.filter(r => r.id !== 'cine219').map(r => <option key={r.id} value={r.ar}>{r.label}</option>)}
                 </select>
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <label className="row-check">
                 <input type="checkbox" checked={render.videoAudio} onChange={e => render.setVideoAudio(e.target.checked)} /> audio
               </label>
-              <span style={{ color: 'var(--pe-ink-3)' }}>model: {cfg.videoModel || 'grok-imagine-video-1.5'} · set in ⚙ Backend</span>
+              <span className="text-muted">model: {cfg.videoModel || 'grok-imagine-video-1.5'} · set in ⚙ Backend</span>
               {currentImages().length > 0 && <span style={{ color: 'var(--pe-ok)' }}>· image-to-video: first frame used</span>}
               {render.videoResolution === '1080p' && currentImages().length > 0 && (
-                <span style={{ color: 'var(--pe-warn)' }}>· 1080p may be rejected for image-to-video — retries automatically</span>
+                <span className="text-warn">· 1080p may be rejected for image-to-video — retries automatically</span>
               )}
             </div>
             )}
@@ -2997,7 +2997,7 @@ export default function App() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
                 <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{r.label}</label>
                 <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-                  {r.usage && <span style={{ fontSize: 13, color: 'var(--pe-ink-3)' }}>in {r.usage.input_tokens} · out {r.usage.output_tokens} tokens</span>}
+                  {r.usage && <span className="note">in {r.usage.input_tokens} · out {r.usage.output_tokens} tokens</span>}
                   {r.text && <button onClick={() => copy(i)} style={{ padding: '5px 12px', borderRadius: 6, border: '1px solid var(--pe-line)', background: copied === i ? 'var(--pe-ok-bg)' : 'var(--pe-surface)', color: copied === i ? 'var(--pe-ok)' : 'var(--pe-ink-3)', fontSize: 13, cursor: 'pointer' }}>{copied === i ? '✓ Copied' : 'Copy'}</button>}
                   {r.text && (t.type === 'image' || t.type === 'video') && (() => {
                     const sent = comfySendStatus.idx === i ? comfySendStatus.state : 'idle'
@@ -3060,12 +3060,12 @@ export default function App() {
                 </div>
               </div>
               {r.loading && <div style={{ padding: '18px 20px', background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 10, fontSize: 13, color: 'var(--pe-ink-3)' }}>Generating…</div>}
-              {r.error && <div style={{ padding: '12px 14px', background: 'var(--pe-danger-bg)', border: '1px solid var(--pe-danger-line)', borderRadius: 8, fontSize: 13, color: 'var(--pe-danger)' }}>Error: {r.error}</div>}
+              {r.error && <div className="alert-danger">Error: {r.error}</div>}
               {r.text && (() => { const ResultTA = resultTA(target); return (
                 <ResultTA value={r.text} onChange={e => editResult(i, e.target.value)}
                   rows={Math.max(4, Math.ceil(r.text.length / 70))} spellCheck={false}
                   style={{ width: '100%', boxSizing: 'border-box', background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 10, padding: '18px 20px', fontSize: 13.5, lineHeight: 1.8, color: 'var(--pe-ink)', whiteSpace: 'pre-wrap', fontFamily: 'var(--pe-mono)', resize: 'vertical', outline: 'none', transition: 'border-color 0.15s' }}
-                  onFocus={e => e.target.style.borderColor = 'var(--pe-accent)'} onBlur={e => e.target.style.borderColor = 'var(--pe-line)'} />
+ />
               )})()}
               {target === 'minimax_h3' && r.text && !r.loading && !r.error && (
                 <H3SyntaxBadge text={r.text} mode={r.h3Mode} refVideo={!!activeVideo} refImages={[...imgs.refImages, ...refModVirtual.filter(l => l.tag === 'Subject').map(l => ({ role: l.role }))]}
@@ -3075,7 +3075,7 @@ export default function App() {
                 <RefineBar key={`refine-${i}-${r.label}`} busy={!!r.refining} canUndo={!!r.refineStack?.length} error={r.refineError}
                   onRefine={(text) => refineResult(i, text)} onUndo={() => undoRefine(i)} />
               )}
-              {r.imgError && <div style={{ marginTop: 10, padding: '12px 14px', background: 'var(--pe-danger-bg)', border: '1px solid var(--pe-danger-line)', borderRadius: 8, fontSize: 13, color: 'var(--pe-danger)' }}>Render failed: {r.imgError}</div>}
+              {r.imgError && <div className="alert-danger-below">Render failed: {r.imgError}</div>}
               {r.images?.length > 0 && (
                 <div style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', gap: 12 }}>
                   {r.images.map((img, k) => img.b64 && (
@@ -3084,23 +3084,23 @@ export default function App() {
                         style={{ width: '100%', borderRadius: 10, border: '1px solid var(--pe-line)', display: 'block' }} />
                       <a href={`data:${img.mediaType || 'image/jpeg'};base64,${img.b64}`}
                         download={`render-${i + 1}-${k + 1}.${imgExt(img.mediaType)}`}
-                        style={{ fontSize: 13, color: 'var(--pe-accent-ink)', textDecoration: 'none' }}>⬇ Save image</a>
+                        className="link-small">⬇ Save image</a>
                       {isGrok(cfg.base) && (() => {
                         const st = render.upStatus[`${i}-${k}`]
                         return (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <div className="row-center">
                             <button onClick={() => upscaleImage(i, k)} disabled={st === 'loading'}
                               title="Re-runs this image through Grok img2img at 2K. Being image-to-image, fine details shift slightly."
                               style={{ fontSize: 13, color: st && st.error ? 'var(--pe-danger)' : img.upscaled ? 'var(--pe-ok)' : 'var(--pe-accent-ink)', background: 'none', border: '1px solid var(--pe-accent-line)', borderRadius: 6, padding: '3px 10px', cursor: st === 'loading' ? 'wait' : 'pointer' }}>
                               {st === 'loading' ? 'Upscaling…' : st && st.error ? '✕ Retry 2K' : img.upscaled ? '✓ 2K' : '⬆ Upscale to 2K'}
                             </button>
-                            <span style={{ fontSize: 13.5, color: 'var(--pe-ink-3)' }}>img2img — slightly alters the image</span>
+                            <span className="note-md">img2img — slightly alters the image</span>
                             {st && st.error && <span style={{ fontSize: 13.5, color: 'var(--pe-danger)' }}>{st.error}</span>}
                           </div>
                         )
                       })()}
                       {img.revisedPrompt && img.revisedPrompt.trim() && img.revisedPrompt.trim() !== r.text.trim() && (
-                        <details style={{ fontSize: 13, color: 'var(--pe-ink-3)' }}>
+                        <details className="note">
                           <summary style={{ cursor: 'pointer' }}>Grok's revised prompt</summary>
                           <div style={{ marginTop: 4, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{img.revisedPrompt}</div>
                         </details>
@@ -3109,7 +3109,7 @@ export default function App() {
                   ))}
                 </div>
               )}
-              {r.vidError && <div style={{ marginTop: 10, padding: '12px 14px', background: 'var(--pe-danger-bg)', border: '1px solid var(--pe-danger-line)', borderRadius: 8, fontSize: 13, color: 'var(--pe-danger)' }}>Video render failed: {r.vidError}</div>}
+              {r.vidError && <div className="alert-danger-below">Video render failed: {r.vidError}</div>}
               {r.vidLoading && !r.vidError && (
                 <div style={{ marginTop: 10, padding: '12px 14px', background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 8, fontSize: 13.5, color: 'var(--pe-ink-3)' }}>
                   Rendering video… {r.vidStatus || 'pending'} {Math.round(r.vidProgress || 0)}% · takes a few minutes; keep this tab open.
@@ -3121,12 +3121,12 @@ export default function App() {
                     style={{ width: '100%', borderRadius: 10, border: '1px solid var(--pe-line)', display: 'block' }} />
                   {r.video.b64
                     ? <a href={`data:${r.video.mediaType || 'video/mp4'};base64,${r.video.b64}`} download={`grok-video-${i + 1}.mp4`}
-                        style={{ fontSize: 13, color: 'var(--pe-accent-ink)', textDecoration: 'none' }}>⬇ Save video</a>
+                        className="link-small">⬇ Save video</a>
                     : <>
-                        <a href={r.video.url} target="_blank" rel="noreferrer" style={{ fontSize: 13, color: 'var(--pe-accent-ink)', textDecoration: 'none' }}>Open video ↗</a>
-                        <span style={{ fontSize: 13.5, color: 'var(--pe-ink-3)' }}>The xAI link expires after a while — open and download it soon.</span>
+                        <a href={r.video.url} target="_blank" rel="noreferrer" className="link-small">Open video ↗</a>
+                        <span className="note-md">The xAI link expires after a while — open and download it soon.</span>
                       </>}
-                  {r.video.duration ? <span style={{ fontSize: 13.5, color: 'var(--pe-ink-3)' }}>{r.video.duration}s</span> : null}
+                  {r.video.duration ? <span className="note-md">{r.video.duration}s</span> : null}
                 </div>
               )}
             </div>
@@ -3159,7 +3159,7 @@ export default function App() {
       {/* History — the list, its filters and its cards live in HistoryPanel,
           which is memoized: the hidden file input stays here because App owns
           the import flow. */}
-      <input ref={importInputRef} type="file" accept=".json" style={{ display: 'none' }}
+      <input ref={importInputRef} type="file" accept=".json" className="hidden"
         onChange={e => { if (e.target.files[0]) importHistory(e.target.files[0]); e.target.value = '' }} />
       <HistoryPanel
         history={history}

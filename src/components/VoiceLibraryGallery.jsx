@@ -122,7 +122,7 @@ function VoiceLibraryGallery({ library = [], onAddFiles = null, onRemove = null,
               No saved voice samples yet — drag audio files in here, or save one from a reference above.
             </p>
           ) : (
-            <p style={{ fontSize: 13, color: 'var(--pe-ink-3)', margin: '0 0 10px', lineHeight: 1.5 }}>
+            <p className="note-para">
               Voice samples saved from past generations{onAddFiles ? ', plus any you drag in here directly' : ''}. Click a sample to reuse it{pickHint ? ` — ${pickHint}` : ''}, or edit whose voice it is.
             </p>
           )}
@@ -136,7 +136,7 @@ function VoiceLibraryGallery({ library = [], onAddFiles = null, onRemove = null,
               onClick={() => inputRef.current?.click()}
               style={{ marginTop: 8, padding: '10px', borderRadius: 8, border: '1px dashed var(--pe-line)', background: 'var(--pe-surface)', textAlign: 'center', cursor: 'pointer' }}
             >
-              <div style={{ fontSize: 13, color: 'var(--pe-ink-3)' }}>+ Add voice file(s)</div>
+              <div className="note">+ Add voice file(s)</div>
               <div style={{ fontSize: 12.5, color: 'var(--pe-line)', marginTop: 2 }}>Click or drag & drop — MP3, WAV, M4A · ≤10 MB each</div>
             </div>
           )}
@@ -145,7 +145,7 @@ function VoiceLibraryGallery({ library = [], onAddFiles = null, onRemove = null,
         </Modal>
       )}
       {onAddFiles && (
-        <input ref={inputRef} type="file" accept="audio/*" multiple onChange={e => { acceptFiles(e.target.files); e.target.value = '' }} style={{ display: 'none' }} />
+        <input ref={inputRef} type="file" accept="audio/*" multiple onChange={e => { acceptFiles(e.target.files); e.target.value = '' }} className="hidden" />
       )}
     </div>
   )
