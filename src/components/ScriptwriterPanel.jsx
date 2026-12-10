@@ -1,6 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
 import { flushSync } from 'react-dom'
-import JSZip from 'jszip'
 import { callOllama, isCloud, unloadAfterRun } from '../api'
 import {
   // The writer and director prompts this panel drives directly. The per-target
@@ -28,6 +27,7 @@ import { generateId } from '../db'
 import MegapixelsPicker from './MegapixelsPicker'
 import { loadComfyCfg, saveComfyCfg, sendFilm, fetchComfyOutputs, fetchComfyImageBlob, resolutionFields } from '../comfy'
 import { parseStoryOptions } from '../storyOptions'
+import { newZip } from '../zip'
 import ScriptwriterRefImages from './ScriptwriterRefImages'
 import ScriptwriterVoiceRefs from './ScriptwriterVoiceRefs'
 import LoraPanel from './LoraPanel'
@@ -2705,7 +2705,7 @@ export default function ScriptwriterPanel({
     }
     setExporting(true)
     try {
-      const zip = new JSZip()
+      const zip = await newZip()
       const isH3now = promptTarget === 'minimax_h3'
       const shots = directorsCut?.shots || []
       // `at` keeps each prompt paired with its own clip when an earlier one is empty.
@@ -2905,6 +2905,9 @@ export default function ScriptwriterPanel({
       a.download = `${runLabel}.zip`
       a.click()
       URL.revokeObjectURL(url)
+    } catch (e) {
+      setError(`Export failed: ${e.message}`)
+      if (send) setFilmSend({ state: 'error', error: e.message })
     } finally {
       setExporting(false)
     }
