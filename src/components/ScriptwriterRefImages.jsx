@@ -197,7 +197,7 @@ export default function ScriptwriterRefImages({
             className="dropzone dropzone-compact"
           >
             <div className="note">+ Add reference image ({images.length}/{max})</div>
-            <div style={{ fontSize: 13, color: 'var(--pe-line)', marginTop: 3 }}>
+            <div style={{ fontSize: 13, color: 'var(--pe-ink-3)', marginTop: 3 }}>
               {busy ? 'Busy — available again once the script/review finishes' : 'Click or drag & drop — JPG, PNG, WebP'}
             </div>
           </div>

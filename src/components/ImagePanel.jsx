@@ -281,7 +281,7 @@ function ImagePanel({ label, hint, onChange, presets, showTwoStage, presetNote, 
         >
           <div style={{ fontSize: 22, marginBottom: 6 }}>🖼️</div>
           <div className="note">Click or drag &amp; drop an image{seed !== undefined ? ', or drag one from history' : ''}</div>
-          <div style={{ fontSize: 13, color: 'var(--pe-line)', marginTop: 3 }}>JPG, PNG, WebP</div>
+          <div style={{ fontSize: 13, color: 'var(--pe-ink-3)', marginTop: 3 }}>JPG, PNG, WebP</div>
         </div>
       )}
 

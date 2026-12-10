@@ -137,7 +137,7 @@ function VoiceLibraryGallery({ library = [], onAddFiles = null, onRemove = null,
               style={{ marginTop: 8, padding: '10px', borderRadius: 8, border: '1px dashed var(--pe-line)', background: 'var(--pe-surface)', textAlign: 'center', cursor: 'pointer' }}
             >
               <div className="note">+ Add voice file(s)</div>
-              <div style={{ fontSize: 12.5, color: 'var(--pe-line)', marginTop: 2 }}>Click or drag & drop — MP3, WAV, M4A · ≤10 MB each</div>
+              <div style={{ fontSize: 12.5, color: 'var(--pe-ink-3)', marginTop: 2 }}>Click or drag & drop — MP3, WAV, M4A · ≤10 MB each</div>
             </div>
           )}
           {err && <div style={{ fontSize: 13, color: 'var(--pe-danger)', marginTop: 6, lineHeight: 1.5 }}>{err}</div>}
