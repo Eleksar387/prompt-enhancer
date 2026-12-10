@@ -276,6 +276,9 @@ export default function App() {
   const [restoringId, setRestoringId] = useState(null)   // entry whose inline fetch is in flight
   const [projects, setProjects]       = useState([])
   const [historyDown, setHistoryDown] = useState(false)   // sidecar unreachable → banner
+  // A write the sidecar refused or never received. Kept apart from historyDown, which
+  // the health ping clears: this one stays until dismissed.
+  const [saveError, setSaveError] = useState('')
   const [activeProject, setActiveProject] = useState('')       // '' = save new generations unfiled
   // Admin mode — see and edit the system prompt and user message before sending.
   // Declared after `t`/`frameMode` further down would be neater, but state has to
@@ -374,8 +377,9 @@ export default function App() {
   // Load them, run the one-shot migrations from the old browser stores, and start
   // a health poll that drives the "server unreachable" banner.
   useEffect(() => {
-    setWriteErrorHandler(() => setHistoryDown(true))
     let alive = true
+    const ping = () => checkHealth().then(() => alive && setHistoryDown(false)).catch(() => alive && setHistoryDown(true))
+    setWriteErrorHandler((e) => { setSaveError(e.message); ping() })
     const boot = async () => {
       try {
         await migrateFromLocalStorage()
@@ -401,10 +405,8 @@ export default function App() {
       listVideoLibrary().then(setVideoLibrary).catch(() => {})
     }
     boot()
-    const ping = setInterval(() => {
-      checkHealth().then(() => alive && setHistoryDown(false)).catch(() => alive && setHistoryDown(true))
-    }, 20000)
-    return () => { alive = false; clearInterval(ping) }
+    const timer = setInterval(ping, 20000)
+    return () => { alive = false; clearInterval(timer) }
   }, [])
 
   // Dropdowns and the history filter list every project that either has been
@@ -643,7 +645,8 @@ export default function App() {
 
   const clearHistory = () => {
     if (!window.confirm(`Delete all ${history.length} generation${history.length === 1 ? '' : 's'} from history? This cannot be undone — use "Export ↓" first if you want a backup.`)) return
-    dbClearHistory().then(() => setHistory([])).catch(() => setHistory([]))
+    // On failure the list stays as it is; the "Saving failed" banner says why.
+    dbClearHistory().then(() => setHistory([])).catch(() => {})
   }
   const removeHistoryEntry = (id) => {
     deleteHistoryEntry(id).then(() => setHistory(prev => prev.filter(h => h.id !== id))).catch(() => {})
@@ -667,31 +670,37 @@ export default function App() {
     ensureProject(n)
     setActiveProject(n)
   }
+  // Move every entry of one project to another (null = Unfiled). Only entries whose
+  // write succeeded change on screen; returns how many failed.
+  const moveEntries = async (from, to) => {
+    const moved = new Set()
+    let failed = 0
+    for (const h of history.filter(x => x.project === from)) {
+      try { await setHistoryEntryProject(h.id, to); moved.add(h.id) } catch { failed++ }
+    }
+    patchHistoryLocal(h => moved.has(h.id), { project: to })
+    return failed
+  }
   const renameProject = async (oldName) => {
     const n = (window.prompt(`Rename project "${oldName}" to:`, oldName) || '').trim()
     if (!n || n === oldName) return
-    for (const h of history.filter(x => x.project === oldName)) {
-      await setHistoryEntryProject(h.id, n).catch(() => {})
-    }
+    const failed = await moveEntries(oldName, n)
     setProjects(prev => {
-      const next = prev.filter(p => p !== oldName)
+      const next = failed ? [...prev] : prev.filter(p => p !== oldName)   // keep the old name while entries still use it
       if (!next.includes(n)) next.push(n)
       return next.sort((a, b) => a.localeCompare(b))
     })
+    if (failed) return
     setActiveProject(p => (p === oldName ? n : p))
     histFilters.retargetProjectFilter(oldName, n)
-    patchHistoryLocal(h => h.project === oldName, { project: n })
   }
   const deleteProject = async (name) => {
     const n = history.filter(x => x.project === name).length
     if (!window.confirm(`Remove project "${name}"?${n ? ` Its ${n} generation${n > 1 ? 's' : ''} become Unfiled.` : ''}`)) return
-    for (const h of history.filter(x => x.project === name)) {
-      await setHistoryEntryProject(h.id, null).catch(() => {})
-    }
+    if (await moveEntries(name, null)) return
     setProjects(prev => prev.filter(p => p !== name))
     setActiveProject(p => (p === name ? '' : p))
     histFilters.retargetProjectFilter(name, null)
-    patchHistoryLocal(h => h.project === name, { project: null })
   }
 
   const exportHistory = () => {
@@ -704,13 +713,16 @@ export default function App() {
   const importHistory = async (file) => {
     try {
       const entries = JSON.parse(await file.text())
-      if (!Array.isArray(entries)) return
-      await importEntries(entries)
+      if (!Array.isArray(entries)) throw new Error('the file is not a list of history entries')
+      const { imported, skipped } = await importEntries(entries)
       const names = new Set(projects)
       for (const entry of entries) if (entry && entry.project) names.add(entry.project)
       setProjects([...names].sort((a, b) => a.localeCompare(b)))
       refreshHistory()
-    } catch {}
+      window.alert(`Imported ${imported}, skipped ${skipped}${skipped ? ' (already in the history, or not a valid entry)' : ''}.`)
+    } catch (e) {
+      window.alert(`Import failed: ${e.message}`)
+    }
   }
 
   // Clicking a thumbnail in the history image gallery — route it to the right
@@ -1166,10 +1178,17 @@ export default function App() {
     if (restoringId) return
     // History rows carry no image bytes — pull the full entry (blob fields
     // rehydrated) so the image panels, ComfyUI copy and ZIP export work.
-    let h = hMeta
+    // Never carry on with the list row: it has no bytes, and a Scriptwriter entry
+    // restored that way autosaves back without its reference images.
+    let h
     setRestoringId(hMeta.id)
-    try { h = await getHistoryEntry(hMeta.id, { inline: true }) || hMeta } catch { /* offline → settings-only restore */ }
-    finally { setRestoringId(null) }
+    try {
+      h = await getHistoryEntry(hMeta.id, { inline: true })
+      if (!h) throw new Error('empty answer')
+    } catch (e) {
+      window.alert(`Restore failed: the entry could not be loaded (${e.message}). Nothing was changed.`)
+      return
+    } finally { setRestoringId(null) }
     // Continue working in the same project the restored generation belongs to.
     if (h.project) { ensureProject(h.project); setActiveProject(h.project) }
     if (h.type === 'scriptwriter') {
@@ -2564,9 +2583,19 @@ export default function App() {
         </button>
       </div>
 
-      {historyDown && (
+      {(historyDown || saveError) && (
         <div style={{ padding: '10px 28px', background: 'var(--pe-danger-bg)', borderBottom: '1px solid var(--pe-danger-line)', color: 'var(--pe-danger)', fontSize: 13.5, fontWeight: 600, position: 'sticky', top: 72, zIndex: 19 }}>
-          History-Server nicht erreichbar — Generierungen werden NICHT gespeichert. Starte ihn mit <code style={{ fontFamily: 'var(--pe-mono)' }}>npm run server</code> (oder <code style={{ fontFamily: 'var(--pe-mono)' }}>npm run dev</code>, das startet beide).
+          {historyDown && (
+            <div>
+              History-Server nicht erreichbar — Generierungen werden NICHT gespeichert. Starte ihn mit <code style={{ fontFamily: 'var(--pe-mono)' }}>npm run server</code> (oder <code style={{ fontFamily: 'var(--pe-mono)' }}>npm run dev</code>, das startet beide).
+            </div>
+          )}
+          {saveError && (
+            <div className="row-center">
+              <span>Saving failed: {saveError}</span>
+              <button onClick={() => setSaveError('')} className="btn btn-sm">Dismiss</button>
+            </div>
+          )}
         </div>
       )}
 
