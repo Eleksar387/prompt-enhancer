@@ -12,7 +12,6 @@ import { hasDragImage, takeDragImage, resolveDragImage } from '../imageDrag'
 // goes through `onAdd` (App's addStillRef: dedupe, cap, id) so a picked history
 // image, a dropped file and a chosen file all take the same path.
 
-const sel = { fontSize: 13.5, color: 'var(--pe-ink-2)', background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 6, padding: '4px 8px', maxWidth: '100%' }
 
 export default function ImageRefsPanel({ images, max, roleOf, imageMeta, onAdd, onRoleChange, onRemove }) {
   const [dragOver, setDragOver] = useState(false)
@@ -68,7 +67,7 @@ export default function ImageRefsPanel({ images, max, roleOf, imageMeta, onAdd, 
               <div style={{ fontSize: 13.5, color: 'var(--pe-ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{im.fileName}</div>
               <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <label className="label-caps-inline">Role</label>
-                <select aria-label={`Role of reference ${i + 2}`} value={role} onChange={e => onRoleChange(im.id, e.target.value)} style={sel}>
+                <select aria-label={`Role of reference ${i + 2}`} value={role} onChange={e => onRoleChange(im.id, e.target.value)} className="field field-auto">
                   {IMAGE_ROLES.map(r => (
                     <option key={r.id} value={r.id}>{r.icon} {r.label}{described(im, r.id) ? ' — described' : ''}</option>
                   ))}

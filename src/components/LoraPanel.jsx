@@ -19,10 +19,6 @@ import { fetchComfyLoraFiles } from '../comfy'
 // so the writer isn't guessing when two character LoRAs are active at once.
 // Both are optional — omitted, chips behave exactly as before.
 
-const pill = (color, borderVar) => ({
-  fontSize: 13, color, background: 'none', border: `1px solid var(${borderVar})`,
-  borderRadius: 6, padding: '3px 10px', cursor: 'pointer',
-})
 
 const kindShort = (kind) => (LORA_KINDS.find(k => k.id === kind) || LORA_KINDS[0]).short
 
@@ -116,7 +112,7 @@ export default function LoraPanel({
                   disabled={!editable}
                   placeholder="which character?"
                   title="Name of the character this trigger belongs to — only needed once more than one character LoRA is active at the same time"
-                  className="input-tiny"
+                  className="field field-short"
                 />
               )}
               {showStrength && (
@@ -127,7 +123,7 @@ export default function LoraPanel({
                   disabled={!editable}
                   placeholder={`strength ${l.strength ?? 1}`}
                   title={`Override this LoRA's strength for this generation only (library default: ${l.strength ?? 1}). Leave blank to use the default.`}
-                  className="input-tiny"
+                  className="field field-short"
                 />
               )}
             </div>
@@ -145,7 +141,7 @@ export default function LoraPanel({
           </span>
         )}
         <span aria-hidden="true" className="divider-v" />
-        <button type="button" onClick={() => setOpen(v => !v)} style={pill('var(--pe-ink-2)', '--pe-line')}>
+        <button type="button" onClick={() => setOpen(v => !v)} className="btn">
           {open ? 'Done' : 'Manage'}
         </button>
       </div>
@@ -166,13 +162,13 @@ export default function LoraPanel({
               <div style={{ flex: '1 1 130px' }}>
                 <label className="label-mini">Name</label>
                 <input value={l.name} onChange={e => patch(l.id, { name: e.target.value })}
-                  placeholder="e.g. Anna" className="input-compact" />
+                  placeholder="e.g. Anna" className="field" />
               </div>
               <div style={{ flex: '1 1 170px' }}>
                 <label className="label-mini">Trigger</label>
                 <input value={l.trigger} onChange={e => patch(l.id, { trigger: e.target.value })}
                   placeholder="e.g. ohwx woman" spellCheck={false}
-                  className="input-mono" />
+                  className="field field-mono" />
               </div>
               <div>
                 <label className="label-mini">Kind</label>
@@ -186,7 +182,7 @@ export default function LoraPanel({
               <div style={{ flex: '1 1 160px' }}>
                 <label className="label-mini">What it does</label>
                 <input value={l.note} onChange={e => patch(l.id, { note: e.target.value })}
-                  placeholder="e.g. my character Mara, red hair / film-grain look — sent to the writer to place the trigger" className="input-compact" />
+                  placeholder="e.g. my character Mara, red hair / film-grain look — sent to the writer to place the trigger" className="field" />
               </div>
               <div style={{ flex: '1 1 100%', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <div className="col-wide">
@@ -194,23 +190,23 @@ export default function LoraPanel({
                   <input value={l.file || ''} onChange={e => patch(l.id, { file: e.target.value })}
                     placeholder="optional — e.g. MinimaxH3\my_lora.safetensors" spellCheck={false}
                     title="File name relative to models/loras (a bare name is also tried under MinimaxH3\\). Written to the export manifest; the bridge loads it per clip."
-                    className="input-mono" />
+                    className="field field-mono" />
                 </div>
                 <div style={{ width: 90 }}>
                   <label className="label-mini">Strength</label>
                   <input type="number" step="0.05" min="-2" max="2" value={l.strength ?? 1}
                     onChange={e => patch(l.id, { strength: e.target.value === '' ? 1 : Number(e.target.value) })}
-                    className="input-compact" />
+                    className="field" />
                 </div>
               </div>
-              <button type="button" onClick={() => remove(l.id)} style={pill('var(--pe-danger)', '--pe-danger-line')}>✕</button>
+              <button type="button" onClick={() => remove(l.id)} className="btn btn-danger">✕</button>
             </div>
           ))}
           <div className="row-center">
-            <button type="button" onClick={add} style={pill('var(--pe-accent-ink)', '--pe-accent-line')}>+ Add LoRA</button>
+            <button type="button" onClick={add} className="btn btn-accent">+ Add LoRA</button>
             {comfyUrl && (
               <button type="button" onClick={runScan} disabled={scanState === 'loading'}
-                style={pill('var(--pe-accent-ink)', '--pe-accent-line')}>
+                className="btn btn-accent">
                 {scanState === 'loading' ? 'Scanning…' : '🔄 Load from ComfyUI'}
               </button>
             )}
@@ -253,10 +249,10 @@ export default function LoraPanel({
                   </div>
                   <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
                     <button type="button" onClick={importSelected} disabled={checked.size === 0}
-                      style={pill('var(--pe-accent-ink)', '--pe-accent-line')}>
+                      className="btn btn-accent">
                       Import selected ({checked.size})
                     </button>
-                    <button type="button" onClick={() => setCandidates(null)} style={pill('var(--pe-ink-2)', '--pe-line')}>
+                    <button type="button" onClick={() => setCandidates(null)} className="btn">
                       Cancel
                     </button>
                   </div>

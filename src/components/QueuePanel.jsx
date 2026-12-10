@@ -3,10 +3,6 @@ import { TARGETS, spokenLangDef } from '../constants'
 
 // Pill-button style shared by the toolbar and per-item action buttons — matches
 // the History panel's Export/Import/Clear/Restore/✕ buttons in App.jsx.
-const pill = (color, borderVar) => ({
-  fontSize: 13, color, background: 'none', border: `1px solid var(${borderVar})`,
-  borderRadius: 6, padding: '3px 10px', cursor: 'pointer',
-})
 
 const STATUS_LABEL = {
   queued: { text: 'Queued', color: 'var(--pe-ink-3)' },
@@ -22,8 +18,8 @@ function QueueCard({ item, busy, runningId, onRun, onRemove }) {
     <div className="row-spread">
       <span className="note">{new Date(item.createdAt).toLocaleString()}</span>
       <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
-        <button onClick={() => onRun(item.id)} disabled={disabled} style={{ ...pill('var(--pe-accent-ink)', '--pe-accent-line'), cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1 }}>▶ Run</button>
-        <button onClick={() => onRemove(item.id)} disabled={disabled} style={{ ...pill('var(--pe-danger)', '--pe-danger-line'), cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1 }}>✕</button>
+        <button onClick={() => onRun(item.id)} disabled={disabled} className="btn btn-accent">▶ Run</button>
+        <button onClick={() => onRemove(item.id)} disabled={disabled} className="btn btn-danger">✕</button>
       </div>
     </div>
   )
@@ -88,9 +84,9 @@ function QueuePanel({ queue, open, onToggleOpen, busy, runningId, onRun, onRemov
         {open && queue.length > 0 && (
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
             {busy
-              ? <button onClick={onStop} style={pill('var(--pe-danger)', '--pe-danger-line')}>■ Stop</button>
-              : <button onClick={onProcessAll} style={pill('var(--pe-accent-ink)', '--pe-accent-line')}>▶ Process all</button>}
-            <button onClick={onClear} disabled={busy} style={{ ...pill('var(--pe-danger)', '--pe-danger-line'), cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.5 : 1 }}>Clear queue</button>
+              ? <button onClick={onStop} className="btn btn-danger">■ Stop</button>
+              : <button onClick={onProcessAll} className="btn btn-accent">▶ Process all</button>}
+            <button onClick={onClear} disabled={busy} className="btn btn-danger">Clear queue</button>
           </div>
         )}
       </div>

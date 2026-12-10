@@ -120,7 +120,7 @@ export default function ScriptwriterVoiceRefs({
               <span style={{ fontSize: 13.5, color: 'var(--pe-ink-3)', flexShrink: 0 }}>Audio {i + 1}</span>
               <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: 'var(--pe-ink-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.fileName}</span>
               <select
-                className="select-mini" style={{ flexShrink: 0, maxWidth: 180 }}
+                className="field field-auto" style={{ flexShrink: 0, maxWidth: 180 }}
                 value={v.characterId || ''}
                 disabled={busy}
                 title={characters.length ? 'Which character speaks with this voice' : 'The cast appears once the script has been written'}

@@ -21,15 +21,8 @@ const chipRow = { display: 'flex', gap: 6, flexWrap: 'wrap', margin: '6px 0' }
 const outBox = { background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '8px 10px' }
 const outHead = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }
 const outText = { fontSize: 13.5, color: 'var(--pe-ink-2)', lineHeight: 1.6, whiteSpace: 'pre-wrap', fontFamily: 'var(--pe-mono)' }
-const copyBtn = { fontSize: 13.5, color: 'var(--pe-ink-3)', background: 'none', border: '1px solid var(--pe-line)', borderRadius: 5, padding: '2px 8px', cursor: 'pointer' }
 const thumb = (w, h) => ({ width: w, height: h, objectFit: 'cover', borderRadius: 4, border: '1px solid var(--pe-line)' })
 
-const restoreBtn = (restoringId, id) => ({
-  fontSize: 13, color: 'var(--pe-accent-ink)', background: 'var(--pe-accent-bg)',
-  border: '1px solid var(--pe-accent-line)', borderRadius: 6, padding: '3px 10px',
-  cursor: restoringId ? 'wait' : 'pointer',
-  opacity: restoringId && restoringId !== id ? 0.5 : 1,
-})
 
 // One reference image's own description, read/edited directly — `onSaveIndexed`
 // writes it straight onto that entry's refImages[index-1].captions[im.role]
@@ -164,8 +157,8 @@ function HistoryCaptionEditor({ value, onSave, refImages = null, onSaveIndexed =
           rows={Math.min(14, Math.max(3, draft.split('\n').length + 1))}
           style={{ width: '100%', boxSizing: 'border-box', fontSize: 13, lineHeight: 1.55, color: 'var(--pe-ink-2)', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 6, padding: '6px 8px', fontFamily: 'inherit', resize: 'vertical' }} />
         <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
-          <button onClick={save} className="btn-xs-accent">Save</button>
-          <button onClick={() => { setDraft(value); setEditing(false) }} className="btn-xs">Cancel</button>
+          <button onClick={save} className="btn btn-sm btn-accent btn-tinted">Save</button>
+          <button onClick={() => { setDraft(value); setEditing(false) }} className="btn btn-sm">Cancel</button>
         </div>
         {saveError && <div className="error-line-sm">✗ Save failed — the history server may be unreachable. Your edit is still here; try again.</div>}
       </div>
@@ -245,10 +238,10 @@ const ScriptCard = memo(function ScriptCard({ h, projects, restoringId, actions 
         <span className="note">{new Date(h.ts).toLocaleString()}</span>
         <div style={cardActions}>
           <ProjectSelect entry={h} projects={projects} onAssign={actions.assignProject} />
-          <button onClick={() => actions.restore(h)} disabled={!!restoringId} style={restoreBtn(restoringId, h.id)}>
+          <button onClick={() => actions.restore(h)} disabled={!!restoringId} className="btn btn-accent btn-tinted" style={{ cursor: restoringId ? 'wait' : 'pointer', opacity: restoringId && restoringId !== h.id ? 0.5 : 1 }}>
             {restoringId === h.id ? 'Restoring…' : 'Restore'}
           </button>
-          <button onClick={() => actions.remove(h.id)} className="btn-small">✕</button>
+          <button onClick={() => actions.remove(h.id)} className="btn btn-sm">✕</button>
         </div>
       </div>
       <div style={{ ...metaLine, marginBottom: 4 }}>
@@ -293,7 +286,7 @@ const ScriptCard = memo(function ScriptCard({ h, projects, restoringId, actions 
                 <div key={pi} style={outBox}>
                   <div style={outHead}>
                     <span style={{ fontSize: 13.5, color: 'var(--pe-accent)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Shot {p.shotNumber} · {p.sceneTitle}</span>
-                    <button onClick={() => copy(p.text)} style={copyBtn}>Copy</button>
+                    <button onClick={() => copy(p.text)} className="btn btn-sm">Copy</button>
                   </div>
                   <div style={outText}>{p.text}</div>
                 </div>
@@ -341,15 +334,15 @@ const StandardCard = memo(function StandardCard({ h, projects, restoringId, acti
         <div style={cardActions}>
           <ProjectSelect entry={h} projects={projects} onAssign={actions.assignProject} />
           {h.outputs?.length > 0 && (
-            <button onClick={() => actions.adapt(h)} title="Rewrite this generation's prompt for another model" className="btn-outline-accent">⇄ Adapt</button>
+            <button onClick={() => actions.adapt(h)} title="Rewrite this generation's prompt for another model" className="btn btn-accent">⇄ Adapt</button>
           )}
           {h.target === 'minimax_h3' && hasImages && h.outputs?.length > 0 && (
-            <button onClick={() => actions.text2video(h)} title="One-click rewrite as a text-only MiniMax H3 prompt (T2VA) — no reference images needed" className="btn-outline-accent">→ Text2Video</button>
+            <button onClick={() => actions.text2video(h)} title="One-click rewrite as a text-only MiniMax H3 prompt (T2VA) — no reference images needed" className="btn btn-accent">→ Text2Video</button>
           )}
-          <button onClick={() => actions.restore(h)} disabled={!!restoringId} style={restoreBtn(restoringId, h.id)}>
+          <button onClick={() => actions.restore(h)} disabled={!!restoringId} className="btn btn-accent btn-tinted" style={{ cursor: restoringId ? 'wait' : 'pointer', opacity: restoringId && restoringId !== h.id ? 0.5 : 1 }}>
             {restoringId === h.id ? 'Restoring…' : 'Restore settings'}
           </button>
-          <button onClick={() => actions.remove(h.id)} className="btn-small">✕</button>
+          <button onClick={() => actions.remove(h.id)} className="btn btn-sm">✕</button>
         </div>
       </div>
       <div style={metaLine}>
@@ -383,7 +376,7 @@ const StandardCard = memo(function StandardCard({ h, projects, restoringId, acti
               <div key={oi} style={outBox}>
                 <div style={outHead}>
                   <span style={{ fontSize: 13.5, color: 'var(--pe-ink-3)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{o.label}</span>
-                  <button onClick={() => copy(o.text)} style={copyBtn}>Copy</button>
+                  <button onClick={() => copy(o.text)} className="btn btn-sm">Copy</button>
                 </div>
                 <div style={outText}>{o.text}</div>
                 {Array.isArray(o.images) && o.images.length > 0 && (
@@ -449,7 +442,7 @@ function FilterBar({ history, filters, setFilter, resetFilters, active, projects
           <option value="without">Without images</option>
         </select>
       )}
-      {active && <button onClick={resetFilters} className="btn-small">Reset</button>}
+      {active && <button onClick={resetFilters} className="btn btn-sm">Reset</button>}
     </div>
   )
 }
@@ -469,8 +462,8 @@ const HistoryPanel = memo(function HistoryPanel({
         </button>
         {open && (
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-            <button onClick={actions.exportAll} className="btn-outline-accent">Export ↓</button>
-            <button onClick={actions.importFiles} className="btn-outline-accent">Import ↑</button>
+            <button onClick={actions.exportAll} className="btn btn-accent">Export ↓</button>
+            <button onClick={actions.importFiles} className="btn btn-accent">Import ↑</button>
             {history.length > 0 && (
               <button onClick={actions.clearAll} style={{ fontSize: 13, color: 'var(--pe-danger)', background: 'none', border: '1px solid var(--pe-danger-line)', borderRadius: 6, padding: '3px 10px', cursor: 'pointer' }}>Clear</button>
             )}

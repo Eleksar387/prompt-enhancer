@@ -104,7 +104,7 @@ function ConfigBar({ cfg, setCfg, models, modelStatus, reloadModels, onClearCapt
           <div>
             <label className="label-field">Base URL (OpenAI-compatible)</label>
             <input
-              className="input-line" value={cfg.base}
+              className="field" value={cfg.base}
               onChange={e => setCfg({ ...cfg, base: e.target.value })}
               placeholder={OLLAMA_BASE} spellCheck={false}
             />
@@ -176,7 +176,7 @@ function ConfigBar({ cfg, setCfg, models, modelStatus, reloadModels, onClearCapt
             <div className="col-mid">
               <label className="label-field">{anthropic ? 'Anthropic API key' : grok ? 'xAI API key' : openrouter ? 'OpenRouter API key' : openuncensored ? 'OpenUncensored API key' : langdock ? 'Langdock API key' : llamacpp ? 'API key (only if started with --api-key)' : 'API key (Open WebUI / remote only)'}</label>
               <input
-                className="input-line" value={cfg.apiKey}
+                className="field" value={cfg.apiKey}
                 onChange={e => setKey(e.target.value)}
                 placeholder={anthropic ? 'sk-ant-…' : grok ? 'xai-…' : openrouter ? 'sk-or-v1-…' : openuncensored ? 'ou-cus_…' : langdock ? 'your Langdock API key' : 'leave blank for a local server'}
                 type="password" spellCheck={false}
@@ -198,14 +198,14 @@ function ConfigBar({ cfg, setCfg, models, modelStatus, reloadModels, onClearCapt
             <div style={{ width: 130 }}>
               <label className="label-field">Writer temp</label>
               <input
-                className="input-line" type="number" min={0} max={2} step={0.05} value={cfg.temperature}
+                className="field" type="number" min={0} max={2} step={0.05} value={cfg.temperature}
                 onChange={e => setCfg({ ...cfg, temperature: parseFloat(e.target.value) || 0 })}
               />
             </div>
             <div style={{ width: 130 }}>
               <label className="label-field">Writer top_p</label>
               <input
-                className="input-line" type="number" min={0} max={1} step={0.05}
+                className="field" type="number" min={0} max={1} step={0.05}
                 value={cfg.topP ?? ''} placeholder="default"
                 title="Blank = provider default. Some Claude models reject temperature and top_p together (the app then retries without top_p)."
                 onChange={e => {
@@ -217,7 +217,7 @@ function ConfigBar({ cfg, setCfg, models, modelStatus, reloadModels, onClearCapt
             <div style={{ width: 150 }}>
               <label className="label-field">Max output tokens</label>
               <input
-                className="input-line" type="number" min={256} step={256} value={cfg.maxTokens}
+                className="field" type="number" min={256} step={256} value={cfg.maxTokens}
                 onChange={e => setCfg({ ...cfg, maxTokens: parseInt(e.target.value, 10) || 4096 })}
               />
             </div>
@@ -227,7 +227,7 @@ function ConfigBar({ cfg, setCfg, models, modelStatus, reloadModels, onClearCapt
               <div className="col-wide">
                 <label className="label-field">Grok image model <span className="text-muted-regular">· used by the 🎨 Render button on each result</span></label>
                 <input
-                  className="input-line" value={cfg.imageModel || ''}
+                  className="field" value={cfg.imageModel || ''}
                   onChange={e => setCfg({ ...cfg, imageModel: e.target.value })}
                   placeholder="grok-imagine-image-2.0" spellCheck={false}
                 />
@@ -235,7 +235,7 @@ function ConfigBar({ cfg, setCfg, models, modelStatus, reloadModels, onClearCapt
               <div className="col-wide">
                 <label className="label-field">Grok video model <span className="text-muted-regular">· used by the 🎬 Render video button on each result</span></label>
                 <input
-                  className="input-line" value={cfg.videoModel || ''}
+                  className="field" value={cfg.videoModel || ''}
                   onChange={e => setCfg({ ...cfg, videoModel: e.target.value })}
                   placeholder="grok-imagine-video-1.5" spellCheck={false}
                 />
@@ -246,7 +246,7 @@ function ConfigBar({ cfg, setCfg, models, modelStatus, reloadModels, onClearCapt
             <div className="col-mid">
               <label className="label-field">Gemini API key <span className="text-muted-regular">· optional · enables 🎨 Render via Google on any backend</span></label>
               <input
-                className="input-line" value={cfg.geminiKey || ''}
+                className="field" value={cfg.geminiKey || ''}
                 onChange={e => setCfg({ ...cfg, geminiKey: e.target.value })}
                 placeholder="AIza…" type="password" spellCheck={false}
               />
@@ -254,7 +254,7 @@ function ConfigBar({ cfg, setCfg, models, modelStatus, reloadModels, onClearCapt
             <div style={{ width: 220 }}>
               <label className="label-field">Gemini image model</label>
               <input
-                className="input-line" value={cfg.geminiImageModel || ''}
+                className="field" value={cfg.geminiImageModel || ''}
                 onChange={e => setCfg({ ...cfg, geminiImageModel: e.target.value })}
                 placeholder="gemini-2.5-flash-image" spellCheck={false}
               />

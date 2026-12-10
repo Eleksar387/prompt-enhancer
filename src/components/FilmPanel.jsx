@@ -6,8 +6,6 @@ import { clipPlan, clipContinues, sendBlocker, chosenVideos, canDeleteTake, canD
 import { CHAIN_MIN_SECONDS, CHAIN_MAX_SECONDS, clampChainSeconds } from '../chainTiming'
 
 const box = { marginTop: 24, padding: 16, border: '1px solid var(--pe-accent-line)', borderRadius: 10, display: 'flex', flexDirection: 'column', gap: 12 }
-const field = { width: '100%', boxSizing: 'border-box', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '7px 10px', fontSize: 13.5, color: 'var(--pe-ink)', outline: 'none', fontFamily: 'inherit' }
-const button = (primary, off) => ({ padding: '6px 14px', borderRadius: 8, border: `1px solid ${primary ? 'var(--pe-accent-line)' : 'var(--pe-line)'}`, background: 'var(--pe-surface)', color: off ? 'var(--pe-ink-3)' : primary ? 'var(--pe-accent-ink)' : 'var(--pe-ink-2)', fontSize: 13, fontWeight: primary ? 600 : 400, cursor: off ? 'not-allowed' : 'pointer' })
 
 // A small preview that opens at full size on double-click or with the button.
 // "nofullscreen" stops Chrome from also going fullscreen on that double-click;
@@ -31,7 +29,7 @@ function ZoomableVideo({ src, caption, loop, radius }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <video ref={ref} src={src} controls controlsList="nofullscreen" loop={loop} preload="metadata" onDoubleClick={zoom} title="Double-click for full size" style={{ width: '100%', borderRadius: radius }} />
-      <button type="button" onClick={zoom} style={{ ...button(false), alignSelf: 'flex-end', padding: '2px 10px', fontSize: 12 }}>⤢ Full size</button>
+      <button type="button" onClick={zoom} className="btn btn-sm" style={{ alignSelf: 'flex-end' }}>⤢ Full size</button>
       {open && <Lightbox video src={src} caption={caption} onClose={close} />}
     </div>
   )
@@ -50,7 +48,7 @@ export default function FilmPanel({ api, comfyUrl, takeCount, onTakeCount, onWri
   const helpButton = <FilmHelpButton open={help} onToggle={() => setHelp((o) => !o)} />
 
   const picker = films.length > 0 && (
-    <select value="" disabled={busy === 'delete'} onChange={(e) => e.target.value && onOpen(e.target.value)} style={{ ...field, width: 'auto' }}>
+    <select value="" disabled={busy === 'delete'} onChange={(e) => e.target.value && onOpen(e.target.value)} className="field field-auto">
       <option value="">Open a saved film…</option>
       {films.filter((f) => f.id !== film?.id).map((f) => (
         <option key={f.id} value={f.id}>{f.title || `film ${f.id}`} · {f.clips.length} clip(s) · {new Date(f.ts).toLocaleDateString()}</option>
@@ -61,7 +59,7 @@ export default function FilmPanel({ api, comfyUrl, takeCount, onTakeCount, onWri
   if (!film) {
     return (
       <div className="row-center" style={{ marginTop: 16 }}>
-        <button onClick={onStart} style={button(true)}>🎞 Start an iterative film</button>
+        <button onClick={onStart} className="btn btn-lg btn-accent">🎞 Start an iterative film</button>
         {picker}
         {helpButton}
         <span className="note-block">Write a clip, render it, keep a take, let the writer carry on from it.</span>
@@ -94,21 +92,21 @@ export default function FilmPanel({ api, comfyUrl, takeCount, onTakeCount, onWri
         <div className="row-center">
           {picker}
           {helpButton}
-          <button onClick={api.close} disabled={deleting} style={button(false, deleting)} title="Back to single clips. The film stays saved once it has a take.">Close film</button>
+          <button onClick={api.close} disabled={deleting} className="btn btn-lg" title="Back to single clips. The film stays saved once it has a take.">Close film</button>
         </div>
       </div>
 
       {help && <FilmHelpBody />}
 
       <div className="row-center">
-        <input value={film.title} onChange={(e) => api.patchFilm({ title: e.target.value })} placeholder="Film title" style={{ ...field, width: 200 }} />
-        <input value={film.goal} onChange={(e) => api.patchFilm({ goal: e.target.value })} placeholder="Where is the film heading? (optional)" style={{ ...field, flex: 1, minWidth: 200 }} />
+        <input value={film.title} onChange={(e) => api.patchFilm({ title: e.target.value })} placeholder="Film title" className="field" style={{ width: 200 }} />
+        <input value={film.goal} onChange={(e) => api.patchFilm({ goal: e.target.value })} placeholder="Where is the film heading? (optional)" className="field" style={{ flex: 1, minWidth: 200 }} />
       </div>
 
       <div className="row-center">
         {film.clips.map((c, i) => (
           <button key={i} onClick={() => onSelect(i)}
-            style={{ ...button(i === index), background: i === index ? 'var(--pe-rail)' : 'var(--pe-surface)' }}
+            className={`btn btn-lg${i === index ? ' btn-accent' : ''}`} style={{ background: i === index ? 'var(--pe-rail)' : 'var(--pe-surface)' }}
             title={c.stale ? 'An earlier clip changed — this one no longer matches it.' : ''}>
             {i > 0 && c.pos === 1 ? '✂ ' : ''}Clip {i + 1}{c.stale ? ' ⚠' : c.chosen ? ' ✓' : ''}
           </button>
@@ -122,12 +120,12 @@ export default function FilmPanel({ api, comfyUrl, takeCount, onTakeCount, onWri
           <input type="number" min={CHAIN_MIN_SECONDS} max={CHAIN_MAX_SECONDS} value={clip.seconds}
             onChange={(e) => api.patchClip(index, { seconds: Math.max(1, Math.min(CHAIN_MAX_SECONDS, Number(e.target.value) || CHAIN_MIN_SECONDS)) })}
             onBlur={() => api.patchClip(index, { seconds: clampChainSeconds(clip.seconds) })}
-            style={{ ...field, width: 64, padding: '3px 6px' }} />{' '}
+            className="field" style={{ width: 64, padding: '3px 6px' }} />{' '}
           s ({plan.lengthFrames} frames rendered)
         </label>
         <label className="note-block">
           takes{' '}
-          <select value={takeCount} onChange={(e) => onTakeCount(Number(e.target.value))} style={{ ...field, width: 'auto', padding: '3px 6px' }}>
+          <select value={takeCount} onChange={(e) => onTakeCount(Number(e.target.value))} className="field field-auto" style={{ padding: '3px 6px' }}>
             {Array.from({ length: MAX_TAKES }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
           </select>
         </label>
@@ -140,9 +138,9 @@ export default function FilmPanel({ api, comfyUrl, takeCount, onTakeCount, onWri
       {index > 0 && (
         <div>
           <span className="label-strong">What happens next? (empty = the writer decides)</span>
-          <textarea value={clip.direction} onChange={(e) => api.patchClip(index, { direction: e.target.value })} rows={2} style={{ ...field, resize: 'vertical' }} />
+          <textarea value={clip.direction} onChange={(e) => api.patchClip(index, { direction: e.target.value })} rows={2} className="field" />
           <div className="row-center-mt">
-            <button onClick={onWrite} disabled={writing || busy === 'seen'} style={button(true, writing || busy === 'seen')}>
+            <button onClick={onWrite} disabled={writing || busy === 'seen'} className="btn btn-lg btn-accent">
               {writing ? 'Writing…' : busy === 'seen' ? 'Looking at the last clip…' : `✦ Write clip ${index + 1}`}
             </button>
           </div>
@@ -162,22 +160,22 @@ export default function FilmPanel({ api, comfyUrl, takeCount, onTakeCount, onWri
               {t.prompt && (() => {
                 const locked = !!busy || rerolling || !!blocker
                 return (
-                  <button onClick={() => reroll(t)} disabled={locked} style={button(false, locked)}
+                  <button onClick={() => reroll(t)} disabled={locked} className="btn btn-lg"
                     title={blocker || "Render this take's prompt again as a new take with a new seed. References, voices and LoRAs are the ones loaded now."}>
                     🎲 New seed
                   </button>
                 )
               })()}
-              {!t.video && <button onClick={() => api.dropTake(index, t.id)} style={button(false)}>Remove from list</button>}
+              {!t.video && <button onClick={() => api.dropTake(index, t.id)} className="btn btn-lg">Remove from list</button>}
               {t.video && (
-                <button onClick={() => api.choose(index, t.id)} disabled={!!busy || clip.chosen === t.id} style={button(clip.chosen !== t.id, !!busy || clip.chosen === t.id)}>
+                <button onClick={() => api.choose(index, t.id)} disabled={!!busy || clip.chosen === t.id} className={`btn btn-lg${clip.chosen !== t.id ? ' btn-accent' : ''}`}>
                   {clip.chosen === t.id ? '✓ Kept' : 'Keep this take'}
                 </button>
               )}
               {t.video && (() => {
                 const locked = !!busy || !canDeleteTake(film, index, t.id)
                 return (
-                  <button onClick={() => askDeleteTake(t, k)} disabled={locked} style={{ ...button(false, locked), ...(locked ? {} : { color: 'var(--pe-danger)' }) }}
+                  <button onClick={() => askDeleteTake(t, k)} disabled={locked} className="btn btn-lg btn-danger"
                     title={canDeleteTake(film, index, t.id) ? 'Delete this take and its files' : 'This take is part of the film. Delete the later clips first.'}>
                     🗑 Delete
                   </button>
@@ -187,18 +185,18 @@ export default function FilmPanel({ api, comfyUrl, takeCount, onTakeCount, onWri
           ))}
         </div>
       )}
-      {pending && <div className="row-center"><button onClick={api.collect} style={button(false)}>Check ComfyUI now</button><span className="note-block">Checked every 10 s. If nothing starts, look at the ComfyUI tab: it may be waiting for you to confirm a warning.</span></div>}
+      {pending && <div className="row-center"><button onClick={api.collect} className="btn btn-lg">Check ComfyUI now</button><span className="note-block">Checked every 10 s. If nothing starts, look at the ComfyUI tab: it may be waiting for you to confirm a warning.</span></div>}
       {clip.takes.length > 0 && !pending && <div className="note-block">Not happy? 🎲 New seed renders a take's prompt again. To change the prompt, edit it and press → ComfyUI. New takes are added, none are lost.</div>}
 
       {clip.chosen && (
         <div>
           <span className="label-strong">What the kept clip shows {busy === 'seen' ? '(looking…)' : '(editable; the next prompt builds on it)'}</span>
-          <textarea value={clip.seen} onChange={(e) => api.patchClip(index, { seen: e.target.value })} rows={4} style={{ ...field, resize: 'vertical' }} />
+          <textarea value={clip.seen} onChange={(e) => api.patchClip(index, { seen: e.target.value })} rows={4} className="field" />
           <div className="row-center-mt">
-            <button onClick={() => api.lookAgain(index)} disabled={!!busy} style={button(false, !!busy)}>👁 Look again</button>
+            <button onClick={() => api.lookAgain(index)} disabled={!!busy} className="btn btn-lg">👁 Look again</button>
             {isLast && <>
-              <button onClick={() => onNext(true)} disabled={!!busy} style={button(true, !!busy)}>Next clip ↪ seamless</button>
-              <button onClick={() => onNext(false)} disabled={!!busy} style={button(true, !!busy)}>Next clip ✂ new scene</button>
+              <button onClick={() => onNext(true)} disabled={!!busy} className="btn btn-lg btn-accent">Next clip ↪ seamless</button>
+              <button onClick={() => onNext(false)} disabled={!!busy} className="btn btn-lg btn-accent">Next clip ✂ new scene</button>
             </>}
           </div>
         </div>
@@ -206,7 +204,7 @@ export default function FilmPanel({ api, comfyUrl, takeCount, onTakeCount, onWri
 
       {isLast && film.clips.length > 1 && (
         <div className="row-center">
-          <button onClick={askDeleteClip} disabled={clipLocked} style={{ ...button(false, clipLocked), ...(clipLocked ? {} : { color: 'var(--pe-danger)' }) }}>
+          <button onClick={askDeleteClip} disabled={clipLocked} className="btn btn-lg btn-danger">
             🗑 Delete clip {index + 1}
           </button>
           {pending && <span className="note-block">Wait for the takes that are still rendering, or remove them from the list.</span>}
@@ -215,7 +213,7 @@ export default function FilmPanel({ api, comfyUrl, takeCount, onTakeCount, onWri
 
       {chosenVideos(film).length > 1 && (
         <div className="row-center">
-          <button onClick={api.join} disabled={!!busy} style={button(false, !!busy)}>{busy === 'join' ? 'Joining…' : '🎬 Preview the film so far'}</button>
+          <button onClick={api.join} disabled={!!busy} className="btn btn-lg">{busy === 'join' ? 'Joining…' : '🎬 Preview the film so far'}</button>
           <span className="note-block">Preview at render size. For the final film use H3 Chain Upscale on h3_context_pe/film-{film.id}/scene-N.</span>
         </div>
       )}

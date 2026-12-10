@@ -17,15 +17,6 @@ import { shrinkToJpeg } from '../utils'
 // row, the per-chip subject field (who a note describes), Manage CRUD, and
 // the ComfyUI scan → checklist → import flow — mirrors it closely.
 
-const field = (extra = {}) => ({
-  background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 6,
-  padding: '6px 10px', color: 'var(--pe-ink)', fontSize: 13, outline: 'none',
-  fontFamily: 'inherit', boxSizing: 'border-box', ...extra,
-})
-const pill = (color, borderVar) => ({
-  fontSize: 13, color, background: 'none', border: `1px solid var(${borderVar})`,
-  borderRadius: 6, padding: '3px 10px', cursor: 'pointer',
-})
 
 // Strips any subfolder (`\` or `/`) and extension, for "similar to existing" hints only.
 const basename = (f) => (f || '').split(/[\\/]/).pop().replace(/\.[^.]+$/, '')
@@ -126,7 +117,7 @@ export default function RefModPanel({
                   disabled={!editable}
                   placeholder="which character/subject?"
                   title="Name of the character or subject this RefMod's note describes — only needed once more than one is relevant at the same time"
-                  className="input-tiny"
+                  className="field field-short"
                 />
               )}
             </div>
@@ -136,7 +127,7 @@ export default function RefModPanel({
           <span className="note">No RefMods yet.</span>
         )}
         <span aria-hidden="true" className="divider-v" />
-        <button type="button" onClick={() => setOpen(v => !v)} style={pill('var(--pe-ink-2)', '--pe-line')}>
+        <button type="button" onClick={() => setOpen(v => !v)} className="btn">
           {open ? 'Done' : 'Manage'}
         </button>
       </div>
@@ -156,12 +147,12 @@ export default function RefModPanel({
               <div style={{ flex: '1 1 130px' }}>
                 <label className="label-mini">Name</label>
                 <input value={r.name} onChange={e => patch(r.id, { name: e.target.value })}
-                  placeholder="e.g. Chrome Visor" className="input-compact" />
+                  placeholder="e.g. Chrome Visor" className="field" />
               </div>
               <div style={{ flex: '1 1 200px' }}>
                 <label className="label-mini">What it represents</label>
                 <input value={r.note} onChange={e => patch(r.id, { note: e.target.value })}
-                  placeholder="e.g. chrome visor helmet look — tells the writer what to describe" className="input-compact" />
+                  placeholder="e.g. chrome visor helmet look — tells the writer what to describe" className="field" />
               </div>
               <div style={{ flex: '1 1 100%' }}>
                 <label className="label-mini">
@@ -170,10 +161,10 @@ export default function RefModPanel({
                 <textarea value={r.description || ''} onChange={e => patch(r.id, { description: e.target.value })}
                   rows={3} spellCheck={false}
                   placeholder="e.g. a tall woman in a weathered black coat and wide-brimmed hat, pale scarred face… — without this the writer only knows the name and won't describe what is visible"
-                  style={field({ width: '100%', resize: 'vertical', lineHeight: 1.45 })} />
+                  className="field" style={{ lineHeight: 1.45 }} />
                 {onDescribe && (
                   <div style={{ marginTop: 4, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <label style={{ ...pill('var(--pe-ink-2)', '--pe-line'), display: 'inline-block', opacity: descBusy ? 0.6 : 1 }}>
+                    <label className="btn" style={{ display: 'inline-block', opacity: descBusy ? 0.6 : 1 }}>
                       {descBusy === r.id ? '👁 Describing…' : '👁 Describe from image'}
                       <input type="file" accept="image/*" disabled={descBusy !== null} className="hidden"
                         onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; describeFrom(r, f) }} />
@@ -189,13 +180,13 @@ export default function RefModPanel({
                   <input value={r.file || ''} onChange={e => patch(r.id, { file: e.target.value })}
                     placeholder="optional — name as ComfyUI's RefMod loader lists it" spellCheck={false}
                     title="Name as ComfyUI's MiniMaxH3RefModsLoader lists it (no .safetensors extension) — used only to flag a file you've already imported."
-                    className="input-mono" />
+                    className="field field-mono" />
                 </div>
                 <div style={{ width: 150 }}>
                   <label className="label-mini">Stands for</label>
                   <select value={r.role || 'subject_identity'} onChange={e => patch(r.id, { role: e.target.value })}
                     title="What this RefMod is, as an H3 reference role — sets the role and preservation in the Ref2VA reference line"
-                    className="input-compact">
+                    className="field">
                     {REF_MOD_ROLE_IDS.map(id => <option key={id} value={id}>{MINIMAX_H3_REF_ROLES.find(x => x.id === id)?.label || id}</option>)}
                   </select>
                 </div>
@@ -203,17 +194,17 @@ export default function RefModPanel({
                   <label className="label-mini">Strength</label>
                   <input type="number" step="0.01" min="0" max="1" value={r.strength ?? 1}
                     onChange={e => patch(r.id, { strength: e.target.value === '' ? 1 : Number(e.target.value) })}
-                    className="input-compact" />
+                    className="field" />
                 </div>
               </div>
-              <button type="button" onClick={() => remove(r.id)} style={pill('var(--pe-danger)', '--pe-danger-line')}>✕</button>
+              <button type="button" onClick={() => remove(r.id)} className="btn btn-danger">✕</button>
             </div>
           ))}
           <div className="row-center">
-            <button type="button" onClick={add} style={pill('var(--pe-accent-ink)', '--pe-accent-line')}>+ Add RefMod</button>
+            <button type="button" onClick={add} className="btn btn-accent">+ Add RefMod</button>
             {comfyUrl && (
               <button type="button" onClick={runScan} disabled={scanState === 'loading'}
-                style={pill('var(--pe-accent-ink)', '--pe-accent-line')}>
+                className="btn btn-accent">
                 {scanState === 'loading' ? 'Scanning…' : '🔄 Load from ComfyUI'}
               </button>
             )}
@@ -256,10 +247,10 @@ export default function RefModPanel({
                   </div>
                   <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
                     <button type="button" onClick={importSelected} disabled={checked.size === 0}
-                      style={pill('var(--pe-accent-ink)', '--pe-accent-line')}>
+                      className="btn btn-accent">
                       Import selected ({checked.size})
                     </button>
-                    <button type="button" onClick={() => setCandidates(null)} style={pill('var(--pe-ink-2)', '--pe-line')}>
+                    <button type="button" onClick={() => setCandidates(null)} className="btn">
                       Cancel
                     </button>
                   </div>

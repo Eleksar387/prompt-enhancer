@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react'
-import Modal, { libraryButton } from './Modal'
+import Modal from './Modal'
 import { loadRefVideo, knownVideoDescription, selectSections } from '../refVideo'
 import { blobUrlToBase64 } from '../utils'
 
@@ -67,7 +67,7 @@ function VideoLibraryGallery({ items = [], imageMeta = {}, onAdd, onRemove, onPi
     <div className="mt-8"
       onDragOver={e => e.preventDefault()}
       onDrop={e => { e.preventDefault(); e.stopPropagation(); addFiles(e.dataTransfer.files) }}>
-      <button type="button" onClick={() => setOpen(true)} style={libraryButton}>
+      <button type="button" onClick={() => setOpen(true)} className="btn btn-block">
         ♻ Reuse video ({items.length})
       </button>
       {open && (

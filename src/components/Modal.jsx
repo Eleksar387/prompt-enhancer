@@ -51,12 +51,6 @@ export default function Modal({ title, onClose, hidden = false, children }) {
   )
 }
 
-// The button that opens a library popup; the same look for all three libraries.
-export const libraryButton = {
-  width: '100%', padding: '7px 10px', borderRadius: 8, border: '1px solid var(--pe-line)',
-  background: 'var(--pe-surface)', color: 'var(--pe-ink-2)', fontSize: 13, cursor: 'pointer',
-}
-
 // The "+ add a file" cell above each library button in the H3 reference panel.
 export const addSlot = {
   padding: '14px 8px', borderRadius: 8, border: '1px dashed var(--pe-line)', background: 'var(--pe-rail)',

@@ -15,8 +15,6 @@ const MAX_AUDIO_BYTES = 10 * 1024 * 1024
 const MAX_AUDIOS = 2   // H3's audio input: ref_audio_0 / ref_audio_1
 
 const cardGrid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 6 }
-const miniSel = { background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 6, padding: '5px 8px', color: 'var(--pe-ink)', fontSize: 13.5, outline: 'none', cursor: 'pointer' }
-const noteInput = { width: '100%', boxSizing: 'border-box', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 6, padding: '6px 9px', color: 'var(--pe-ink)', fontSize: 13.5, outline: 'none' }
 
 // A native <select>'s open-list rendering is the OS's own listbox on this
 // user's setup — confirmed live that it ignores BOTH `color` and
@@ -47,8 +45,7 @@ function RoleSelect({ value, captions, onChange, title }) {
   return (
     <div ref={boxRef} style={{ position: 'relative' }}>
       <button type="button" onClick={() => setOpen(v => !v)} title={title}
-        style={{ ...miniSel, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6,
-          background: describedNow ? 'var(--pe-ok-bg)' : miniSel.background, color: describedNow ? 'var(--pe-ok)' : miniSel.color }}>
+        className="field" style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, ...(describedNow && { background: 'var(--pe-ok-bg)', color: 'var(--pe-ok)' }) }}>
         <span>{current.icon} {current.label}{describedNow ? ' — described' : ''}</span>
         <span aria-hidden style={{ fontSize: 10, opacity: 0.7, flexShrink: 0 }}>▾</span>
       </button>
@@ -335,7 +332,7 @@ function MinimaxRefPanel({
                 </div>
                 <div>
                   <label className="label-tiny">Preservation</label>
-                  <select className="select-full" value={im.preserve} onChange={e => updateImage(im.id, { preserve: e.target.value })} title={MINIMAX_H3_PRESERVE_OPTIONS.find(p => p.id === im.preserve)?.hint}>
+                  <select className="field" value={im.preserve} onChange={e => updateImage(im.id, { preserve: e.target.value })} title={MINIMAX_H3_PRESERVE_OPTIONS.find(p => p.id === im.preserve)?.hint}>
                     {MINIMAX_H3_PRESERVE_OPTIONS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
                   </select>
                 </div>
@@ -343,7 +340,7 @@ function MinimaxRefPanel({
                   <>
                     <div>
                       <label className="label-tiny" title="One of the LoRAs activated under LoRA triggers">LoRA</label>
-                      <select className="select-full" value={im.loraId || ''} onChange={e => updateImage(im.id, { loraId: e.target.value || null })}>
+                      <select className="field" value={im.loraId || ''} onChange={e => updateImage(im.id, { loraId: e.target.value || null })}>
                         <option value="">— none —</option>
                         {loraChoices.map(l => <option key={l.id} value={l.id}>{loraLabel(l)}</option>)}
                       </select>
@@ -351,7 +348,7 @@ function MinimaxRefPanel({
                     <div>
                       <label className="label-tiny">Voice</label>
                       <select
-                        className="select-full"
+                        className="field"
                         value={audios.find(a => a.subjectRef === im.hash)?.id || ''}
                         onChange={e => setImageVoice(im.hash, e.target.value)}
                       >
@@ -368,7 +365,7 @@ function MinimaxRefPanel({
                           placeholder={`${loraChoices.find(l => l.id === im.loraId)?.strength ?? 1}`}
                           title={`Override this LoRA's strength for this image only (library default: ${loraChoices.find(l => l.id === im.loraId)?.strength ?? 1}). Leave blank to use the default.`}
                           onChange={e => updateImage(im.id, { loraStrength: e.target.value === '' ? null : Number(e.target.value) })}
-                          style={noteInput}
+                          className="field"
                         />
                       </div>
                     )}
@@ -377,7 +374,7 @@ function MinimaxRefPanel({
               </div>
               <div style={{ display: 'flex', gap: 6 }}>
                 <input
-                  style={{ ...noteInput, flex: 1, minWidth: 0 }} value={im.note || ''} aria-label="Note"
+                  className="field" style={{ flex: 1, minWidth: 0 }} value={im.note || ''} aria-label="Note"
                   onChange={e => updateImage(im.id, { note: e.target.value })}
                   title={manualMode
                     ? 'What this reference contributes, in a few words — e.g. "her face, hair and build" — used verbatim in the assembled prompt'
@@ -388,7 +385,7 @@ function MinimaxRefPanel({
                   type="number" min={0} step={0.1} value={im.atSeconds ?? ''} placeholder="anchor s" aria-label="Timeline anchor in seconds"
                   title="Timeline anchor (Add Guide): the second where this image's composition should be reached. Only used by ✍ Manual mode / ✍ Manual Prompt, ignored by the AI writer. Leave blank for a plain reference."
                   onChange={e => updateImage(im.id, { atSeconds: e.target.value === '' ? null : Number(e.target.value) })}
-                  style={{ ...noteInput, width: 112, flexShrink: 0 }}
+                  className="field" style={{ width: 112, flexShrink: 0 }}
                 />
               </div>
             </div>
@@ -465,7 +462,7 @@ function MinimaxRefPanel({
           {refModSubjects.map(rm => (
             <div key={rm.key} className="row-center">
               <span className="note-md">RefMod {rm.label}{rm.name ? ` · ${rm.name}` : ''} — Voice</span>
-              <select style={{ ...miniSel }} value={audios.find(a => a.subjectRef === rm.key)?.id || ''}
+              <select className="field field-auto" value={audios.find(a => a.subjectRef === rm.key)?.id || ''}
                 onChange={e => setImageVoice(rm.key, e.target.value)}>
                 <option value="">— none —</option>
                 {audios.map((a, ai) => <option key={a.id} value={a.id}>Audio {ai + 1} · {a.fileName}</option>)}
