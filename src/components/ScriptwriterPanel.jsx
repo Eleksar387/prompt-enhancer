@@ -19,7 +19,7 @@ import { formatTimestamp } from '../manualH3'
 import { buildDirectorTimeline } from '../directorExport'
 import {
   RUNTIME_OPTIONS, sceneBudget, runtimeLine, sceneTimeLine, normalizeSceneSeconds, clampH3Duration,
-  mergedBeats, mergeBlocker, isMergeEligible as packMergeEligible, packMaxFor, unpackableScenes,
+  mergedBeats, mergeBlocker, isMergeEligible as packMergeEligible, packMaxFor,
 } from '../clipPacker'
 import { chainPlan, chainPlanStale, chainMessageBlock, clampChainSeconds, CHAIN_MAX_SECONDS } from '../chainTiming'
 import { lorasByIds, loraInstruction, withLoraTriggers, loraManifestEntries } from '../loras'
@@ -30,10 +30,11 @@ import { parseStoryOptions } from '../storyOptions'
 import { newZip } from '../zip'
 import AdminReview from './scriptwriter/AdminReview'
 import ScriptScreen from './scriptwriter/ScriptScreen'
+import DirectorsCutScreen from './scriptwriter/DirectorsCutScreen'
 import {
   FRAME_TARGETS, FRAME_SYSTEM, PORTRAIT_DEFAULT_TARGET, DEFAULT_PROMPT_TARGET, PROMPT_TARGETS, PROMPT_TARGET_LABEL,
-  aspectRes, aspectToken, roleDef, roleLabel, preserveLabel, preserveMarker, FRAME_KEYS, FRAME_LABELS,
-  refKey, refEntityName, PACING_OPTIONS, H3_DURATIONS, LTX_DURATIONS, MAX_VOICES_PER_SHOT,
+  aspectRes, aspectToken, roleDef, roleLabel, preserveLabel, preserveMarker, FRAME_KEYS,
+  refKey, refEntityName, PACING_OPTIONS, MAX_VOICES_PER_SHOT,
 } from './scriptwriter/shared'
 import ScriptwriterRefImages from './ScriptwriterRefImages'
 import ScriptwriterVoiceRefs from './ScriptwriterVoiceRefs'
@@ -2099,20 +2100,6 @@ export default function ScriptwriterPanel({
     }
   }
 
-  // Slim dashed "insert a clip here" bar shown between / around clip cards.
-  const insertBar = (idx) => (
-    <button key={`ins-${idx}`} onClick={() => insertShot(idx)}
-      disabled={shotBusy !== null || promptBusy !== null}
-      title="Insert a blank clip here — the AI writes a beat that bridges the neighbours"
-      style={{
-        width: '100%', border: '1px dashed var(--pe-accent-line)', background: 'transparent',
-        color: 'var(--pe-accent-ink)', borderRadius: 8, padding: '5px 0', margin: '0 0 10px',
-        fontSize: 12.5, cursor: (shotBusy !== null || promptBusy !== null) ? 'wait' : 'pointer',
-      }}>
-      + Insert clip{shotBusy !== null || promptBusy !== null ? '' : ' (AI writes it)'}
-    </button>
-  )
-
   // Re-run phase 3 for ONE clip only — a fresh prompt in place, higher
   // temperature. Used on the Video-Prompts screen.
   const regeneratePrompt = async (idx) => {
@@ -2877,7 +2864,6 @@ export default function ScriptwriterPanel({
     />
   )
   const isH3 = promptTarget === 'minimax_h3'
-  const characterNames = (ids) => (script?.characters || []).filter(c => (ids || []).includes(c.id)).map(c => c.name).join(', ')
 
   return (
     <>
@@ -3263,537 +3249,29 @@ export default function ScriptwriterPanel({
 
       {/* Phase 3 — director's cut review */}
       {['dircut', 'prompting', 'done'].includes(phase) && directorsCut && (
-        <div>
-          {framePrompts.some(fp => fp && FRAME_KEYS.some(k => fp.frames[k].text)) && (
-            <div className="panel" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span className="label-field" style={{ margin: 0 }}>ComfyUI</span>
-              <input value={comfyCfg.url}
-                onChange={e => setComfyCfg({ ...comfyCfg, url: e.target.value })}
-                placeholder="http://127.0.0.1:8188"
-                className="field" style={{ width: 200 }}
- />
-              <span className="note-sm">
-                source for ＋ Attach image (needs --enable-cors-header)
-              </span>
-            </div>
-          )}
-          {/* Clip budget — what the packer did and which scenes are still split.
-              Computed live from the shots, so it stays right after a manual merge/insert. */}
-          {isH3 && directorsCut.shots.length > 0 && (() => {
-            const shots = directorsCut.shots
-            const total = shots.reduce((a, s) => a + (Number(s.duration) || 0), 0)
-            const open = unpackableScenes(shots, { maxClip: packLimit(packMaxFor(pacing) || 15) })
-              .filter(r => r.reasons.length)
-            return (
-              <div className="panel" style={{ fontSize: 12.5, lineHeight: 1.5, color: 'var(--pe-ink-3)', background: 'var(--pe-rail)', borderColor: 'var(--pe-line)' }}>
-                {shots.length} clip{shots.length === 1 ? '' : 's'} · {total}s total · avg {(total / shots.length).toFixed(1)}s
-                {open.length > 0 && (
-                  <div className="mt-4">
-                    Still split into several clips (use ⇄ Merge to override):{' '}
-                    {open.map(r => {
-                      const sc = script?.scenes?.find(x => String(x.id) === String(r.sceneId))
-                      return `${sc?.title || `scene ${r.sceneId}`} (${r.clips} clips, ${r.seconds}s — ${r.reasons.join('; ')})`
-                    }).join(' · ')}
-                  </div>
-                )}
-              </div>
-            )
-          })()}
-          {/* Reference status — tells the user whether clips will be Ref2VA or T2VA.
-              Two distinct "nothing will help" cases used to share one message
-              ("no described references") whether zero images were ever added or
-              some were added but never captioned — and pointed at a nonexistent
-              "Script screen" (the panel is always on screen, in column 2, just
-              possibly scrolled out of view — see refImagesPanelRef above). */}
-          {isH3 && (() => {
-            const uploaded = (refImages || []).length
-            const capt = (refImages || []).filter(im => im.caption && im.caption.trim()).length
-            const sceneOf = (s) => script?.scenes?.find(x => String(x.id) === String(s.scene_id))
-            const ref2 = directorsCut.shots.filter(s => shotRefs(s, sceneOf(s)).length > 0).length
-            const total = directorsCut.shots.length
-            const tone = capt === 0 ? 'danger' : ref2 < total ? 'ink-3' : 'ok'
-            const msg = uploaded === 0
-              ? '⚠ No reference images yet — every clip generates as text-to-video (T2VA), so faces and locations will drift between clips. Add one in Reference Images, above the Story Idea box, for each recurring character/location.'
-              : capt === 0
-              ? `⚠ ${uploaded} reference image${uploaded === 1 ? '' : 's'} added but not yet described — every clip still generates as text-to-video (T2VA) until at least one is. Click "Describe images" in Reference Images to caption them now, or they'll be described automatically the next time you write/rewrite the script.`
-              : ref2 < total
-              ? `${ref2} of ${total} clips will generate with references (Ref2VA); the other ${total - ref2} run as T2VA.`
-              : `✓ All ${total} clips generate as Ref2VA from ${capt} described reference${capt === 1 ? '' : 's'}.`
-            return (
-              <div className="panel" style={{ fontSize: 12.5, lineHeight: 1.5, color: tone === 'danger' ? 'var(--pe-danger)' : tone === 'ok' ? 'var(--pe-ok)' : 'var(--pe-ink-3)', background: tone === 'danger' ? 'var(--pe-danger-bg)' : tone === 'ok' ? 'var(--pe-ok-bg)' : 'var(--pe-rail)', borderColor: tone === 'danger' ? 'var(--pe-danger-line)' : tone === 'ok' ? 'var(--pe-ok-bg)' : 'var(--pe-line)' }}>
-                {msg}
-                {capt === 0 && (
-                  <button onClick={scrollToRefImages}
-                    style={{ display: 'block', marginTop: 6, fontSize: 12, color: 'inherit', background: 'none', border: '1px solid currentColor', borderRadius: 5, padding: '2px 8px', cursor: 'pointer' }}>
-                    ↑ Jump to Reference Images
-                  </button>
-                )}
-              </div>
-            )
-          })()}
-
-          {directorsCut.shots.length > 1 && (
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 8 }}>
-              <button onClick={() => setExpandedShots(new Set(directorsCut.shots.map((_, i) => i)))} className="btn btn-sm">Expand all</button>
-              <button onClick={() => setExpandedShots(new Set())} className="btn btn-sm">Collapse all</button>
-            </div>
-          )}
-          {directorsCut.shots.map((shot, si) => {
-            const expanded = expandedShots.has(si) || shotBusy === si
-            return (
-            <div key={si}>
-              {phase === 'dircut' && insertBar(si)}
-              <div className="panel">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: expanded ? 10 : 0, flexWrap: 'wrap' }}>
-                <button onClick={() => toggleShotExpanded(si)}
-                  title={expanded ? 'Collapse' : 'Expand'}
-                  style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 auto', minWidth: 0,
-                    background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', color: 'inherit', font: 'inherit' }}>
-                  <span style={{ fontSize: 11, color: 'var(--pe-ink-3)', flexShrink: 0, display: 'inline-block',
-                    transition: 'transform 0.15s', transform: expanded ? 'rotate(90deg)' : 'none' }}>▸</span>
-                  <span style={{ fontSize: 13.5, color: 'var(--pe-accent)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', flexShrink: 0 }}>
-                    {isH3 ? 'Clip' : 'Shot'} {shot.shot_number}
-                  </span>
-                  <span style={{ fontSize: 13, color: 'var(--pe-ink-3)', flexShrink: 0 }}>{shot.scene_title}</span>
-                  {isH3 && shot.shot_type && (
-                    <span style={{ fontSize: 11.5, color: 'var(--pe-accent-ink)', background: 'var(--pe-accent-bg)', border: '1px solid var(--pe-accent-line)', borderRadius: 4, padding: '1px 6px', flexShrink: 0 }}>{shot.shot_type}</span>
-                  )}
-                  {isH3 && shotAnchors(shot).length > 0 && (
-                    <span title={`${shotAnchors(shot).length} Timeline anchor(s) (Add Guide) pinned on this clip`}
-                      style={{ fontSize: 11.5, color: 'var(--pe-ink-3)', border: '1px solid var(--pe-line)', borderRadius: 4, padding: '1px 6px', flexShrink: 0 }}>
-                      🕐 {shotAnchors(shot).length}
-                    </span>
-                  )}
-                  {!expanded && (
-                    <span style={{ fontSize: 12, color: 'var(--pe-ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>
-                      — {(isH3 ? shot.primary_beat : shot.visual_action) || 'no beat written yet'} · {shot.duration || (isH3 ? 7 : 4)}s
-                    </span>
-                  )}
-                </button>
-                {phase === 'dircut' && (
-                  <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                    <button onClick={() => regenerateShot(si)} disabled={shotBusy !== null || promptBusy !== null}
-                      title={`Have the AI write a fresh version of this ${isH3 ? 'clip' : 'shot'}`}
-                      className="btn btn-sm btn-accent btn-tinted" style={{ cursor: (shotBusy !== null || promptBusy !== null) ? 'wait' : 'pointer' }}>
-                      {shotBusy === si ? '✦ Rewriting…' : '✦ Rewrite'}
-                    </button>
-                    {si < directorsCut.shots.length - 1 && (
-                      <button onClick={() => mergeShots(si)} disabled={shotBusy !== null || promptBusy !== null}
-                        title={`Combine this ${isH3 ? 'clip' : 'shot'} with the next one into a single clip`}
-                        className="btn btn-sm" style={{ cursor: (shotBusy !== null || promptBusy !== null) ? 'wait' : 'pointer' }}>
-                        {shotBusy === si ? '⇄ Merging…' : '⇄ Merge'}
-                      </button>
-                    )}
-                    <button onClick={() => removeShot(si)}
-                      disabled={directorsCut.shots.length <= 1 || shotBusy !== null || promptBusy !== null}
-                      title={directorsCut.shots.length <= 1 ? 'A film needs at least one clip' : `Remove this ${isH3 ? 'clip' : 'shot'}`}
-                      className="btn btn-sm btn-danger" style={{ cursor: (directorsCut.shots.length <= 1 || shotBusy !== null || promptBusy !== null) ? 'not-allowed' : 'pointer' }}>
-                      ✕
-                    </button>
-                  </div>
-                )}
-              </div>
-              {expanded && <>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginBottom: 10 }}>
-                <div>
-                  <label className="label-field">Camera Framing</label>
-                  <input value={shot.camera_framing || ''} onChange={e => updateShot(si, 'camera_framing', e.target.value)}
-                    className="field" />
-                </div>
-                <div>
-                  <label className="label-field">Camera Movement</label>
-                  <input value={shot.camera_movement || ''} onChange={e => updateShot(si, 'camera_movement', e.target.value)}
-                    className="field" />
-                </div>
-              </div>
-              {isH3 && (
-                <div className="mb-10">
-                  <label className="label-field">Eyeline <span className="no-caps">(what they look at + whether it is in frame)</span></label>
-                  <input value={shot.eyeline || ''} onChange={e => updateShot(si, 'eyeline', e.target.value)}
-                    className="field" />
-                </div>
-              )}
-              <div className="mb-10">
-                <label className="label-field">Lighting / Mood</label>
-                <input value={shot.lighting_mood || ''} onChange={e => updateShot(si, 'lighting_mood', e.target.value)}
-                  className="field" />
-              </div>
-              <div className="mb-10">
-                <label className="label-field">{isH3 ? 'Primary beat' : 'Visual Action'}</label>
-                <textarea
-                  value={isH3 ? (shot.primary_beat || '') : (shot.visual_action || '')}
-                  onChange={e => updateShot(si, isH3 ? 'primary_beat' : 'visual_action', e.target.value)} rows={2}
-                  className="field" />
-              </div>
-
-              {/* Duration */}
-              <div className="mb-10">
-                <label className="label-field">Duration</label>
-                <div className="row-wrap">
-                  {(isH3 ? H3_DURATIONS.filter(s => !chainOn || s <= CHAIN_MAX_SECONDS) : LTX_DURATIONS).map(s => (
-                    <button key={s} onClick={() => updateShot(si, 'duration', s)}
-                      style={btn(shot.duration === s || (!shot.duration && s === (isH3 ? 7 : 4)))}>
-                      {s}s
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {isH3 && chainOn && (() => {
-                const plan = chainPlan(directorsCut.shots, si)
-                return (
-                  <div className="mb-10">
-                    <div style={{ fontSize: 12.5, color: 'var(--pe-ink-3)', marginBottom: 6 }}>
-                      {plan.continues ? '↪ Continues the previous clip' : '✂ Starts a new chain (clean cut)'}
-                      {` · generates ${plan.lengthFrames} frames (${plan.lengthSec} s)`}
-                    </div>
-                    <label className="label-field">End state <span className="no-caps">(where the next clip picks up)</span></label>
-                    <input value={shot.end_state || ''} onChange={e => updateShot(si, 'end_state', e.target.value)}
-                      className="field" />
-                  </div>
-                )
-              })()}
-
-              {/* H3: which references phase 3 will attach to this clip */}
-              {isH3 && (() => {
-                const scene = script?.scenes?.find(s => String(s.id) === String(shot.scene_id))
-                const captioned = (refImages || []).filter(im => im.caption && im.caption.trim())
-                const active = new Set(shotRefs(shot, scene).map(refKey))
-                const pinned = Array.isArray(shot.refs)
-                // Also editable on the finished Video-Prompts screen ('done') —
-                // that's how a reference gets added/attached to a clip after the
-                // fact, without navigating back to Director's Cut.
-                const refsEditable = phase === 'dircut' || phase === 'done'
-                const editable = refsEditable && shotBusy === null && promptBusy === null
-                return (
-                  <div style={{ marginBottom: 10, borderTop: '1px solid var(--pe-line-soft)', paddingTop: 10 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
-                      <label className="label-field" style={{ marginBottom: 0 }}>References attached to this clip</label>
-                      {refsEditable && pinned && (
-                        <button onClick={() => resetShotRefs(si)} disabled={!editable}
-                          style={{ fontSize: 11.5, color: 'var(--pe-ink-3)', background: 'none', border: '1px solid var(--pe-line)', borderRadius: 5, padding: '2px 7px', cursor: editable ? 'pointer' : 'not-allowed' }}>
-                          reset to auto
-                        </button>
-                      )}
-                      <span style={{ fontSize: 12, marginLeft: 'auto', color: active.size ? 'var(--pe-ok)' : 'var(--pe-ink-3)' }}>
-                        → MODE: {active.size ? 'Ref2VA' : 'T2VA'}
-                      </span>
-                    </div>
-                    {captioned.length === 0 ? (
-                      <div className="note-sm">
-                        No described references yet — add &amp; describe one for {characterNames(shot.characters) || 'this clip’s characters'} in Reference Images (left), or this clip runs as MODE: T2VA from the bible text.
-                      </div>
-                    ) : editable ? (
-                      <>
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                          {captioned.map((im, ri) => {
-                            const on = active.has(refKey(im))
-                            const anchorSec = on ? anchorFor(shot, im) : undefined
-                            return (
-                              <span key={ri} style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                                <button onClick={() => toggleShotRef(si, im)}
-                                  title={on ? 'Attached to this clip — click to drop it' : 'Not attached — click to add it to this clip'}
-                                  style={{
-                                    fontSize: 12, borderRadius: 4, padding: '2px 8px', cursor: 'pointer',
-                                    border: `1px solid ${on ? 'var(--pe-accent-line)' : 'var(--pe-line)'}`,
-                                    background: on ? 'var(--pe-accent-bg)' : 'transparent',
-                                    color: on ? 'var(--pe-accent-ink)' : 'var(--pe-ink-3)',
-                                    textDecoration: on ? 'none' : 'line-through',
-                                  }}>
-                                  {on ? '✓ ' : ''}{refEntityName(im, script) || im.note || im.fileName || roleLabel(im.role)} · {roleLabel(im.role)}
-                                </button>
-                                {on && (
-                                  <input type="number" min={0} max={shot.duration || 7} step={0.1}
-                                    value={anchorSec ?? ''} placeholder="not anchored"
-                                    title="Add Guide timeline anchor — the second inside this clip where this image's composition should be reached (optional; leave blank for a plain semantic reference)"
-                                    onChange={(e) => setShotAnchor(si, refKey(im), e.target.value === '' ? null : e.target.value)}
-                                    style={{
-                                      width: 76, fontSize: 11.5, borderRadius: 4, padding: '2px 5px',
-                                      border: `1px solid ${anchorSec != null ? 'var(--pe-accent-line)' : 'var(--pe-line)'}`,
-                                      background: 'var(--pe-bg-2)', color: 'var(--pe-ink)',
-                                    }} />
-                                )}
-                                {on && anchorSec != null && <span style={{ fontSize: 11, color: 'var(--pe-ink-3)' }}>s</span>}
-                              </span>
-                            )
-                          })}
-                        </div>
-                        <div style={{ fontSize: 11.5, color: 'var(--pe-ink-3)', marginTop: 6 }}>
-                          {pinned
-                            ? 'Pinned set — only the ticked references go into this clip. The Director pre-selects these (dropping e.g. a face reference where the face is hidden); click a chip to change it, or “reset to auto”.'
-                            : 'Auto — every described reference for this clip’s characters. Click a chip to pin an exact set.'}
-                          {' '}An attached reference can also be given an Add Guide timeline anchor (a second inside this clip) if your ComfyUI workflow uses chained Add Guide nodes — leave blank for a plain reference.
-                        </div>
-                        {(() => {
-                          const secs = captioned.filter(im => active.has(refKey(im))).map(im => anchorFor(shot, im)).filter(v => v != null)
-                          const dur = shot.duration || 7
-                          const warnings = []
-                          if (secs.some(s => s < 0 || s > dur)) warnings.push(`An anchor is outside this clip's 0–${dur}s duration.`)
-                          if (new Set(secs).size !== secs.length) warnings.push('Two anchors share the same time.')
-                          return warnings.length ? (
-                            <div style={{ fontSize: 11.5, color: 'var(--pe-warn)', marginTop: 4 }}>
-                              ⚠ {warnings.join(' ')}
-                            </div>
-                          ) : null
-                        })()}
-                        {phase === 'done' && (
-                          <div style={{ fontSize: 11.5, color: 'var(--pe-accent-ink)', marginTop: 4 }}>
-                            This clip’s prompt text above was written with the previous set — click ✦ Rewrite below to regenerate it with your change.
-                          </div>
-                        )}
-                      </>
-                    ) : active.size ? (
-                      <div className="row-wrap">
-                        {[...active].map((k, ri) => {
-                          const im = captioned.find(x => refKey(x) === k)
-                          if (!im) return null
-                          return (
-                            <span key={ri} style={{ fontSize: 12, color: 'var(--pe-accent-ink)', background: 'var(--pe-accent-bg)', border: '1px solid var(--pe-accent-line)', borderRadius: 4, padding: '2px 7px' }}>
-                              {refEntityName(im, script) || im.note || roleLabel(im.role)} · {roleLabel(im.role)}
-                            </span>
-                          )
-                        })}
-                      </div>
-                    ) : (
-                      <div className="note-sm">
-                        None — this clip runs as MODE: T2VA from the bible text.
-                      </div>
-                    )}
-                  </div>
-                )
-              })()}
-
-              {/* H3: which voice-timbre reference(s) — up to 2 (Audio 1 / Audio 2) —
-                  this clip carries. Only relevant when the clip has dialogue and at
-                  least one bible character has a linked voice sample. */}
-              {isH3 && (() => {
-                const scene = script?.scenes?.find(s => String(s.id) === String(shot.scene_id))
-                const dialogues = shotDialogues(shot, scene)
-                if (!dialogues.length) return null
-                const candidates = (voiceRefs || []).filter(v => v.base64 && v.characterId)
-                if (!candidates.length) return null
-                const active = new Set(voicesForShot(shot, scene, dialogues).map(v => v.characterId).filter(Boolean))
-                const pinned = Array.isArray(shot.voiceCharacterIds)
-                const refsEditable = phase === 'dircut' || phase === 'done'
-                const editable = refsEditable && shotBusy === null && promptBusy === null
-                const nameOf = (id) => voiceName(id) || id
-                return (
-                  <div style={{ marginBottom: 10, borderTop: '1px solid var(--pe-line-soft)', paddingTop: 10 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
-                      <label className="label-field" style={{ marginBottom: 0 }}>Voice references for this clip</label>
-                      {refsEditable && pinned && (
-                        <button onClick={() => resetShotVoice(si)} disabled={!editable}
-                          style={{ fontSize: 11.5, color: 'var(--pe-ink-3)', background: 'none', border: '1px solid var(--pe-line)', borderRadius: 5, padding: '2px 7px', cursor: editable ? 'pointer' : 'not-allowed' }}>
-                          reset to auto
-                        </button>
-                      )}
-                      <span style={{ fontSize: 12, marginLeft: 'auto', color: active.size ? 'var(--pe-ok)' : 'var(--pe-ink-3)' }}>
-                        {active.size ? `${active.size} of 2 attached` : 'none'}
-                      </span>
-                    </div>
-                    {editable ? (
-                      <>
-                        <div className="row-wrap">
-                          {candidates.map((v, vi) => {
-                            const on = active.has(v.characterId)
-                            const atCap = !on && active.size >= MAX_VOICES_PER_SHOT
-                            return (
-                              <button key={vi} onClick={() => toggleShotVoice(si, v.characterId)} disabled={atCap}
-                                title={on ? 'Attached — click to drop it' : atCap ? 'Two voices already attached — drop one first (H3 takes at most two)' : 'Not attached — click to add it to this clip'}
-                                style={{
-                                  fontSize: 12, borderRadius: 4, padding: '2px 8px',
-                                  cursor: atCap ? 'not-allowed' : 'pointer',
-                                  border: `1px solid ${on ? 'var(--pe-accent-line)' : 'var(--pe-line)'}`,
-                                  background: on ? 'var(--pe-accent-bg)' : 'transparent',
-                                  color: atCap ? 'var(--pe-line)' : on ? 'var(--pe-accent-ink)' : 'var(--pe-ink-3)',
-                                  textDecoration: on ? 'none' : 'line-through',
-                                }}>
-                                {on ? '✓ ' : ''}{nameOf(v.characterId)}
-                              </button>
-                            )
-                          })}
-                        </div>
-                        <div style={{ fontSize: 11.5, color: 'var(--pe-ink-3)', marginTop: 6 }}>
-                          {pinned
-                            ? 'Pinned set — H3 takes at most two voice-timbre samples per clip (ref_audio_0 / ref_audio_1). Click a chip to change it, or “reset to auto”.'
-                            : 'Auto — resolved from who speaks in this clip’s dialogue. Click a chip to pin an exact set (max 2).'}
-                        </div>
-                        {phase === 'done' && (
-                          <div style={{ fontSize: 11.5, color: 'var(--pe-accent-ink)', marginTop: 4 }}>
-                            This clip’s prompt text above was written with the previous set — click 🔊 Attach/Update voice or ✦ Rewrite below to fold your change in.
-                          </div>
-                        )}
-                      </>
-                    ) : active.size ? (
-                      <div className="row-wrap">
-                        {[...active].map((id, vi) => (
-                          <span key={vi} style={{ fontSize: 12, color: 'var(--pe-accent-ink)', background: 'var(--pe-accent-bg)', border: '1px solid var(--pe-accent-line)', borderRadius: 4, padding: '2px 7px' }}>
-                            {nameOf(id)}
-                          </span>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="note-sm">
-                        None resolved — {candidates.length > MAX_VOICES_PER_SHOT ? 'more than two candidates speak in this clip; pin which two, or none' : 'multiple characters here have samples and none was auto-picked; pin one or two, or leave silent'}.
-                      </div>
-                    )}
-                  </div>
-                )
-              })()}
-
-              {/* Frame image prompts — LTX interpolation frames only */}
-              {!isH3 && framePrompts[si] && (
-                <div style={{ marginTop: 4, borderTop: '1px solid var(--pe-line-soft)', paddingTop: 12 }}>
-                  <label className="label-field">Frame Image Prompts</label>
-                  {FRAME_KEYS.map(fk => {
-                    const fp = framePrompts[si].frames[fk]
-                    const ck = `${si}-${fk}`
-                    return (
-                      <div key={fk} style={{ marginBottom: 12 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 5 }}>
-                          <span style={{ fontSize: 13, color: 'var(--pe-accent-ink)', fontWeight: 600, minWidth: 72 }}>
-                            {FRAME_LABELS[fk]}
-                          </span>
-                          {FRAME_TARGETS.map(t => (
-                            <button key={t.id} onClick={() => setFrameTarget(si, fk, t.id)}
-                              style={btn(fp.target === t.id)}>{t.label}</button>
-                          ))}
-                          <button onClick={() => generateFramePrompt(si, fk)} disabled={fp.loading}
-                            style={{
-                              marginLeft: 'auto', padding: '4px 12px', borderRadius: 6,
-                              border: `1px solid ${fp.loading ? 'var(--pe-line)' : 'var(--pe-accent-line)'}`,
-                              background: fp.loading ? 'var(--pe-line-soft)' : 'var(--pe-accent-bg)',
-                              color: fp.loading ? 'var(--pe-ink-3)' : 'var(--pe-accent-ink)',
-                              fontSize: 13, fontWeight: 600,
-                              cursor: fp.loading ? 'not-allowed' : 'pointer',
-                            }}>
-                            {fp.loading ? 'Generating…' : fp.text ? 'Regenerate' : 'Generate'}
-                          </button>
-                          {fp.text && !fp.loading && (
-                            <button onClick={() => {
-                              navigator.clipboard.writeText(fp.text)
-                              setCopiedFrame(ck)
-                              setTimeout(() => setCopiedFrame(null), 2000)
-                            }}
-                              style={{
-                                padding: '4px 10px', borderRadius: 6, border: '1px solid var(--pe-line)',
-                                background: copiedFrame === ck ? 'var(--pe-ok-bg)' : 'var(--pe-surface)',
-                                color: copiedFrame === ck ? 'var(--pe-ok)' : 'var(--pe-ink-3)', fontSize: 13, cursor: 'pointer',
-                              }}>
-                              {copiedFrame === ck ? '✓' : 'Copy'}
-                            </button>
-                          )}
-                          {fp.text && !fp.loading && (
-                            <button onClick={() => openPicker(si, fk)}
-                              title="Pick a rendered image from ComfyUI's recent outputs and attach it to this frame."
-                              style={{
-                                padding: '4px 10px', borderRadius: 6, border: '1px solid var(--pe-line)',
-                                background: picker.key === ck ? 'var(--pe-accent-bg)' : 'var(--pe-surface)',
-                                color: picker.key === ck ? 'var(--pe-accent-ink)' : 'var(--pe-ink-3)',
-                                fontSize: 13, cursor: 'pointer',
-                              }}>
-                              {fp.image ? '🖼 Change image' : '＋ Attach image'}
-                            </button>
-                          )}
-                        </div>
-                        {fp.error && <div style={{ fontSize: 13.5, color: 'var(--pe-danger)', marginBottom: 4 }}>{fp.error}</div>}
-                        {fp.text && (
-                          <textarea value={fp.text} onChange={e => editFramePrompt(si, fk, e.target.value)}
-                            rows={Math.max(3, Math.ceil(fp.text.length / 80))} spellCheck={false}
-                            style={{
-                              width: '100%', boxSizing: 'border-box', background: 'var(--pe-rail)',
-                              border: '1px solid var(--pe-line)', borderRadius: 8, padding: '10px 12px',
-                              fontSize: 13.5, lineHeight: 1.7, color: 'var(--pe-accent-ink)',
-                              fontFamily: 'var(--pe-mono)', resize: 'vertical', outline: 'none',
-                              transition: 'border-color 0.15s',
-                            }}
- />
-                        )}
-
-                        {fp.image && (
-                          <div className="mt-8">
-                            <img src={`data:${fp.image.mediaType};base64,${fp.image.b64}`} alt={`${FRAME_LABELS[fk]} render`}
-                              style={{ maxWidth: '100%', maxHeight: 360, borderRadius: 8, border: '1px solid var(--pe-line)', display: 'block' }} />
-                            <div style={{ display: 'flex', gap: 8, marginTop: 5, alignItems: 'center', flexWrap: 'wrap' }}>
-                              <span style={{ fontSize: 12, color: 'var(--pe-ink-3)' }}>
-                                {fp.image.width}×{fp.image.height} · {fp.image.source?.filename}
-                              </span>
-                              <button onClick={() => openPicker(si, fk)} className="btn btn-sm">Replace</button>
-                              <a href={`data:${fp.image.mediaType};base64,${fp.image.b64}`}
-                                download={fp.image.source?.filename || `shot${shot.shot_number}-${fk}.jpg`}
-                                className="btn btn-sm" style={{ textDecoration: 'none' }}>Download</a>
-                              <button onClick={() => removeFrameImage(si, fk)} className="btn btn-sm btn-danger">Remove</button>
-                            </div>
-                          </div>
-                        )}
-
-                        {attach.key === ck && attach.state === 'fetching' && (
-                          <div style={{ fontSize: 13, color: 'var(--pe-ink-3)', marginTop: 6 }}>Fetching image…</div>
-                        )}
-                        {attach.key === ck && attach.state === 'error' && (
-                          <div className="error-line">{attach.error}</div>
-                        )}
-
-                        {picker.key === ck && (
-                          <div style={{ marginTop: 8, padding: 10, background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 8 }}>
-                            <div className="row-center-mb">
-                              <span className="note-sm">
-                                {picker.loading ? 'Loading recent ComfyUI outputs…'
-                                  : `${picker.items.length} recent output${picker.items.length === 1 ? '' : 's'} · newest first`}
-                              </span>
-                              <button onClick={() => loadPickerItems(ck)} disabled={picker.loading} className="btn btn-sm">Refresh</button>
-                              <button onClick={() => setPicker({ key: null, loading: false, error: '', items: [] })} className="btn btn-sm" style={{ marginLeft: 'auto' }}>Close</button>
-                            </div>
-                            {picker.error && <div style={{ fontSize: 13, color: 'var(--pe-danger)', marginBottom: 6 }}>{picker.error}</div>}
-                            {picker.items.length > 0 && (
-                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 6, maxHeight: 320, overflowY: 'auto' }}>
-                                {picker.items.map((it, ii) => (
-                                  <img key={ii} src={it.viewUrl} loading="lazy" alt={it.filename}
-                                    title={`${it.filename}${it.subfolder ? ` (${it.subfolder})` : ''}${it.type === 'temp' ? ' · preview' : ''}`}
-                                    onClick={() => attachImage(si, fk, it)}
-                                    style={{
-                                      width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 6,
-                                      border: '1px solid var(--pe-line)', cursor: 'pointer', background: 'var(--pe-surface)',
-                                    }} />
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-              </>}
-              </div>
-            </div>
-          )})}
-          {phase === 'dircut' && insertBar(directorsCut.shots.length)}
-
-          {/* Output model was chosen on the script screen */}
-          <div className="panel" style={{ marginTop: 6, fontSize: 13, color: 'var(--pe-ink-3)' }}>
-            Output: <span style={{ color: 'var(--pe-accent-ink)', fontWeight: 600 }}>{PROMPT_TARGET_LABEL[promptTarget] || promptTarget}</span>
-            {` · ${aspectToken(aspectRatio)}`}
-            {isH3 && <> · Ref2VA where a clip has linked references, T2VA otherwise</>}
-          </div>
-
-          {phase === 'dircut' && (
-            <>
-              <button onClick={runPhase3} className="btn-primary" style={{ marginTop: 6 }}>
-                {finalPrompts.some(p => p.text && p.text.trim())
-                  ? `↻ Re-generate all ${PROMPT_TARGET_LABEL[promptTarget] || 'Video'} Prompts`
-                  : `→ Generate ${PROMPT_TARGET_LABEL[promptTarget] || 'Video'} Prompts`}
-              </button>
-              <div style={{ display: 'flex', gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
-                <button onClick={() => navigateTo('script')} disabled={navBusy()} className="btn btn-lg">← Back to Script</button>
-                {finalPrompts.length > 0 && (
-                  <button onClick={() => navigateTo('done')} disabled={navBusy()} className="btn btn-lg">→ Video Prompts (keep current)</button>
-                )}
-              </div>
-            </>
-          )}
-
+        <DirectorsCutScreen
+          view={{
+            phase, script, directorsCut, isH3, chainOn, shotBusy, promptBusy,
+          }}
+          cards={{
+            expandedShots, toggleShotExpanded, shotAnchors, updateShot, regenerateShot, mergeShots, removeShot,
+            insertShot,
+          }}
+          refs={{
+            refImages, shotRefs, toggleShotRef, resetShotRefs, anchorFor, setShotAnchor,
+          }}
+          voices={{
+            voiceRefs, voicesForShot, shotDialogues, voiceName, toggleShotVoice, resetShotVoice,
+          }}
+          frames={{
+            framePrompts, setFrameTarget, generateFramePrompt, editFramePrompt, removeFrameImage, openPicker,
+            attachImage, loadPickerItems, picker, setPicker, attach, copiedFrame, setCopiedFrame,
+          }}
+          screen={{
+            comfyCfg, setComfyCfg, pacing, packLimit, promptTarget, aspectRatio, finalPrompts, setExpandedShots,
+            scrollToRefImages, runPhase3, navigateTo, navBusy,
+          }}
+        >
           {/* Final LTX prompts */}
           {['prompting', 'done'].includes(phase) && finalPrompts.length > 0 && (
             <div style={{ marginTop: 28 }}>
@@ -3927,7 +3405,7 @@ export default function ScriptwriterPanel({
               )}
             </div>
           )}
-        </div>
+        </DirectorsCutScreen>
       )}
     </div>
     </>
