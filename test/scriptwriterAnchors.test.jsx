@@ -16,8 +16,8 @@
 // @testing-library/react, no jsdom `environment` configured in
 // vite.config.js) — there is no click to expand a folded card from outside.
 // So this test cannot reach the anchor `<input>` itself; that markup was
-// verified by direct code reading instead (src/components/ScriptwriterPanel.jsx,
-// the "References attached to this clip" block) and by npm run build (catches
+// verified by direct code reading instead (src/components/scriptwriter/
+// ClipReferences.jsx) and by npm run build (catches
 // any JSX/syntax error in that branch even though it's never executed here).
 // The 🕐 N anchor-count BADGE on the clip header, and the Director's-Cut
 // reference-status banner text, are both siblings of the fold gate (not
