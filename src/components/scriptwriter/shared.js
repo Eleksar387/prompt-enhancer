@@ -78,3 +78,16 @@ export const LTX_DURATIONS = [4, 8, 12, 16, 20]
 // (ref_audio_0 / ref_audio_1 — <Audio 1> / <Audio 2> in the schema), so a
 // shot can carry TWO voice references, not just one.
 export const MAX_VOICES_PER_SHOT = 2
+
+// Reference-image link types → a sensible default H3 role. The user can override
+// the role per image; the link (which character / location it is) drives which
+// shots the reference is attached to in the Ref2VA phase-3 output.
+export const REF_LINK_TYPES = [
+  { id: 'character', label: 'Character', role: 'subject_identity', preserve: 'exact'       },  // lock the face
+  { id: 'wardrobe',  label: 'Wardrobe',  role: 'wardrobe',         preserve: 'strong'      },
+  { id: 'location',  label: 'Location',  role: 'environment',      preserve: 'guide'       },  // transfer the room, don't pixel-lock
+  { id: 'style',     label: 'Style',     role: 'style',            preserve: 'inspiration' },
+  { id: 'prop',      label: 'Prop',      role: 'product_object',   preserve: 'strong'      },
+  { id: 'pose',      label: 'Pose',      role: 'pose_composition', preserve: 'guide'       },  // staging only — the look comes from the script
+]
+export const linkTypeDef  = (id) => REF_LINK_TYPES.find(t => t.id === id) || null
