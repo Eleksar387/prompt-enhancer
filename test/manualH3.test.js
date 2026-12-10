@@ -95,7 +95,7 @@ describe('numberSubjects', () => {
 
 describe('bindAudioToSubjects', () => {
   it('binds by explicit subjectRef hash, not position', () => {
-    const refImages = [ref({ hash: 'a' }), ref({ hash: 'b', role: 'wardrobe' })]
+    const refImages = [ref({ hash: 'a' }), ref({ hash: 'b', role: 'subject_identity' })]
     const refAudios = [{ subjectRef: 'b' }, { subjectRef: 'a' }]
     expect(bindAudioToSubjects(refImages, refAudios)).toEqual([
       { audioN: 1, subjectM: 2 },
@@ -373,7 +373,7 @@ describe('buildManualSeed', () => {
     // unedited seed.
     const refImages = [
       ref({ hash: 'a', role: 'subject_identity', note: 'her face and build' }),
-      ref({ hash: 'b', role: 'wardrobe', note: 'his jacket' }),
+      ref({ hash: 'b', role: 'subject_identity', note: 'his face' }),
     ]
     const refAudios = [{ id: 'audio1', subjectRef: 'a' }, { id: 'audio2', subjectRef: 'b' }]
     const seed = buildManualSeed(refImages, refAudios)
@@ -390,11 +390,11 @@ describe('buildManualSeed', () => {
   })
 
   it('a single bound audio uses the bound subject, not necessarily the "main" one', () => {
-    // Voice bound to the WARDROBE reference, not the identity one — the old
-    // mainSubject-only logic would have wrongly spoken for <Subject 1> here.
+    // Voice bound to the SECOND person — the old mainSubject-only logic would
+    // have wrongly spoken for <Subject 1> here.
     const refImages = [
       ref({ hash: 'a', role: 'subject_identity' }),
-      ref({ hash: 'b', role: 'wardrobe' }),
+      ref({ hash: 'b', role: 'subject_identity' }),
     ]
     const refAudios = [{ id: 'audio1', subjectRef: 'b' }]
     const seed = buildManualSeed(refImages, refAudios)
@@ -482,7 +482,7 @@ describe('buildTemplateBody (the "Manual Prompt" button)', () => {
   it('Ref2VA with a bound voice reference attaches dialogue to the BOUND subject, not necessarily the main one', () => {
     const refImages = [
       ref({ hash: 'a', role: 'subject_identity' }),
-      ref({ hash: 'b', role: 'wardrobe' }),
+      ref({ hash: 'b', role: 'subject_identity' }),
     ]
     const refAudios = [{ subjectRef: 'b' }]
     const body = buildTemplateBody({ mode: 'Ref2VA', refImages, refAudios, scene: '', dialogue: 'Hold still.', delivery: '', spokenLangTag: '[English]', ...settings })

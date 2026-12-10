@@ -25,6 +25,7 @@
 // It is writer-facing text only: never part of the bridge manifest.
 
 import { makeLocalStore } from './localStore'
+import { canHaveVoice } from './voiceBinding'
 import { caps, MINIMAX_H3_REF_ROLES, MINIMAX_H3_PRESERVE_OPTIONS } from './constants'
 
 export const REF_MOD_STORE_KEY = 'prompt-enhancer-refmods'
@@ -152,7 +153,7 @@ export function buildAudioBlock(audios, { refs = [], refModLabels: labels = [], 
       const l = (labels || []).find(x => x.tag === 'Subject' && refModVoiceKey(x.refMod.id) === a.subjectRef)
       if (l) note = ` — the voice of ${l.label}${l.refMod.name ? ` (${l.refMod.name})` : ''}`
     } else {
-      const boundIdx = refs.findIndex(im => im.hash && im.hash === a.subjectRef)
+      const boundIdx = refs.findIndex(im => im.hash && im.hash === a.subjectRef && canHaveVoice(im.role))
       if (boundIdx >= 0) note = ` — for the subject in Image ${boundIdx + 1} (${roleLabel(refs[boundIdx].role)})`
     }
     return `Audio ${i + 1} — voice-timbre reference (marker: reference)${note}: file "${a.fileName}". Reference ONLY the timbre, pitch and delivery for the speaking subject; never transcribe or guess at its original wording. If no spoken dialogue is supplied elsewhere in this message, write one short line for that subject yourself so the voice reference has speech to act on.`

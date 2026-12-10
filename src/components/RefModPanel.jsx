@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import Hint from './Hint'
-import { normalizeRefModFile, REF_MOD_ROLE_IDS } from '../refmods'
+import { normalizeRefModFile, refModVoiceKey, REF_MOD_ROLE_IDS } from '../refmods'
 import { MINIMAX_H3_REF_ROLES } from '../constants'
+import { assignVoice, canHaveVoice } from '../voiceBinding'
 import { btn } from '../utils'
 import { generateId } from '../db'
 import { fetchComfyRefModFiles } from '../comfy'
@@ -25,6 +26,9 @@ export default function RefModPanel({
   refMods = [], activeIds = [], editable = true,
   onToggle, onSaveRefMods, hint = '',
   subjects = {}, onSubjectChange,
+  // Voice samples loaded in the reference panel, and the active RefMods that can speak:
+  // [{ key: 'refmod:<id>', label: '<Subject 1>', name }] (empty outside H3 Reference mode).
+  audios = [], onAudiosChange, voiceSubjects = [],
   comfyUrl = '',
   // (base64, mediaType, refMod) => Promise<string> — one-off vision description of an
   // image of what the RefMod depicts. Omit to hide the button (no vision model wired).
@@ -42,6 +46,13 @@ export default function RefModPanel({
 
   const patch = (id, changes) => onSaveRefMods?.(refMods.map(r => r.id === id ? { ...r, ...changes } : r))
   const add = () => onSaveRefMods?.([...refMods, { id: generateId(), name: '', note: '', description: '', role: 'subject_identity', file: '', strength: 1 }])
+  // A role that cannot speak drops the RefMod's voice link along with its picker.
+  const changeRole = (id, role) => {
+    patch(id, { role })
+    if (!canHaveVoice(role) && audios.some(a => a.subjectRef === refModVoiceKey(id))) {
+      onAudiosChange?.(assignVoice(audios, refModVoiceKey(id), ''))
+    }
+  }
   const remove = (id) => onSaveRefMods?.(refMods.filter(r => r.id !== id))
 
   // File pick -> bounded JPEG -> vision description -> into the editable "Visible
@@ -102,6 +113,7 @@ export default function RefModPanel({
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'flex-start' }}>
         {refMods.map(r => {
           const showSubject = active(r.id) && onSubjectChange
+          const speaker = onAudiosChange && voiceSubjects.find(v => v.key === refModVoiceKey(r.id))
           return (
             <div key={r.id} style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
               <button type="button" onClick={() => onToggle?.(r.id)} disabled={!editable}
@@ -120,6 +132,19 @@ export default function RefModPanel({
                   className="field field-short"
                 />
               )}
+              {speaker && (audios.length ? (
+                <select
+                  className="field field-short" disabled={!editable} aria-label={`Voice of ${speaker.label}`}
+                  title={`Voice of ${speaker.label}`}
+                  value={audios.find(a => a.subjectRef === speaker.key)?.id || ''}
+                  onChange={e => onAudiosChange(assignVoice(audios, speaker.key, e.target.value))}
+                >
+                  <option value="">— no voice —</option>
+                  {audios.map((a, i) => <option key={a.id} value={a.id}>Audio {i + 1} · {a.fileName}</option>)}
+                </select>
+              ) : (
+                <span className="note-sm">Voice: add a sample with + Voice first</span>
+              ))}
             </div>
           )
         })}
@@ -184,7 +209,7 @@ export default function RefModPanel({
                 </div>
                 <div style={{ width: 150 }}>
                   <label className="label-mini">Stands for</label>
-                  <select value={r.role || 'subject_identity'} onChange={e => patch(r.id, { role: e.target.value })}
+                  <select value={r.role || 'subject_identity'} onChange={e => changeRole(r.id, e.target.value)}
                     title="What this RefMod is, as an H3 reference role — sets the role and preservation in the Ref2VA reference line"
                     className="field">
                     {REF_MOD_ROLE_IDS.map(id => <option key={id} value={id}>{MINIMAX_H3_REF_ROLES.find(x => x.id === id)?.label || id}</option>)}

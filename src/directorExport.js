@@ -10,6 +10,7 @@
 // No React, no fetch — tested directly (test/directorExport.test.js).
 
 import { parseH3Sections, splitShots, subjectPictures, cleanShotText } from './directorShots'
+import { canHaveVoice } from './voiceBinding'
 
 export const DIRECTOR_FPS = 24
 export const DIRECTOR_MAX_SUBJECTS = 9          // MAX_SUBJECT_SLOTS in the Director
@@ -243,7 +244,7 @@ export function buildSingleDirectorTimeline({
   if (withBytes.length > DIRECTOR_MAX_SUBJECTS) warnings.push(`${withBytes.length} references but the Director has ${DIRECTOR_MAX_SUBJECTS} subject slots — the rest were left out.`)
   const used = withBytes.slice(0, DIRECTOR_MAX_SUBJECTS)
   const subjects = used.map((im) => {
-    const idx = (refAudios || []).findIndex(a => a && a.subjectRef && a.subjectRef === im.hash)
+    const idx = canHaveVoice(im.role) ? (refAudios || []).findIndex(a => a && a.subjectRef && a.subjectRef === im.hash) : -1
     const vfile = idx >= 0 ? voiceFiles[idx] : undefined
     return {
       images: [{ b64: `data:${im.mediaType || 'image/jpeg'};base64,${im.base64}`, name: im.fileName || 'reference.jpg' }],

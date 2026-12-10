@@ -30,6 +30,7 @@ import {
 import { btn, selStyle, presetById, syllableBudget, imageHash, visionCacheKey, mapWithConcurrency, blobUrlToBase64, shrinkToJpeg, exportTimestamp } from './utils'
 import { loadLoras, saveLoras, lorasByIds, withLoraTriggers, targetTakesLoras, loraManifestEntries } from './loras'
 import { loadRefMods, saveRefMods, refModsByIds, targetTakesRefMods, refModManifestEntries, describeRefModImage, refModLabels, countRealSubjects, refModReferenceLines, buildAudioBlock, refModVoiceKey } from './refmods'
+import { canHaveVoice, assignVoice } from './voiceBinding'
 import ConfigBar from './components/ConfigBar'
 import ModelSelect from './components/ModelSelect'
 import ImagePanel from './components/ImagePanel'
@@ -206,7 +207,11 @@ export default function App() {
   const [refMods, setRefMods] = useState(loadRefMods)
   const [activeRefModIds, setActiveRefModIds] = useState([])
   const saveRefModLibrary = (list) => { setRefMods(list); saveRefMods(list) }
-  const toggleRefMod = (id) => setActiveRefModIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
+  const toggleRefMod = (id) => {
+    // Turning a RefMod off drops its voice link, so the sample doesn't silently fall out of the prompt.
+    if (activeRefModIds.includes(id)) imgs.setRefAudios(prev => assignVoice(prev, refModVoiceKey(id), ''))
+    setActiveRefModIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
+  }
   // Which named character/subject an active RefMod's note describes —
   // same idea as loraSubjects, but RefMod has no kind to gate it on.
   const [refModSubjects, setRefModSubjects] = useState({})
@@ -253,6 +258,9 @@ export default function App() {
         realSubjectCount: countRealSubjects(imgs.refImages),
       })
     : []
+  // The active RefMods a voice can be bound to (identity RefMods are the <Subject n> ones).
+  const refModSpeakers = refModVirtual.filter(l => l.tag === 'Subject')
+    .map(l => ({ key: refModVoiceKey(l.refMod.id), label: l.label, name: l.refMod.name }))
   const [soundscape, setSoundscape]   = useState('')
   const [music, setMusic]             = useState('')
   const [h3RatioId, setH3RatioId]     = useState(
@@ -909,7 +917,7 @@ export default function App() {
           // (voices[k] → k-th node). `speaker` = the RefMod a voice is bound to, if any.
           voices: (imgs.refAudios || []).map((a, k) => ({
             file: `voice-reference-${k + 1}.${(a.fileName && a.fileName.includes('.') ? a.fileName.split('.').pop() : imgExt(a.mediaType)).toLowerCase()}`,
-            speaker: refMods.find(r => refModVoiceKey(r.id) === a.subjectRef)?.name || '',
+            speaker: refMods.find(r => canHaveVoice(r.role) && refModVoiceKey(r.id) === a.subjectRef)?.name || '',
           })),
         }))
       if (clips.length) {
@@ -2355,7 +2363,7 @@ export default function App() {
             videoLibraryProps={videoLibraryProps} loras={loras} activeLoraIds={activeLoraIds} manualMode={manualUI} duration={duration}
             voiceLibrary={voiceLibrary} onAddVoiceLibraryFiles={addVoiceLibraryFiles} onRemoveVoiceLibraryItem={removeVoiceLibraryItem}
             onRenameVoiceLibraryCharacter={renameVoiceLibraryCharacter} onSaveAudioToVoiceLibrary={saveAudioToVoiceLibrary}
-            refModSubjects={refModVirtual.filter(l => l.tag === 'Subject').map(l => ({ key: refModVoiceKey(l.refMod.id), label: l.label, name: l.refMod.name }))} />
+            refModSubjects={refModSpeakers} />
         </>
       ) : frameMode === 'firstmidlast' ? (
         <>
@@ -2505,6 +2513,7 @@ export default function App() {
           refMods={refMods} activeIds={activeRefModIds} editable={!isLoading}
           onToggle={toggleRefMod} onSaveRefMods={saveRefModLibrary}
           subjects={refModSubjects} onSubjectChange={setRefModSubject}
+          audios={imgs.refAudios} onAudiosChange={imgs.setRefAudios} voiceSubjects={refModSpeakers}
           comfyUrl={comfyCfg.url}
           onDescribe={(base64, mediaType, r) => describeRefModImage(
             async (model, content, sys) => cachedVision(content, sys, { fromCache: 0, fresh: 0 }, model),
