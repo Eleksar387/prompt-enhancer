@@ -1,6 +1,5 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { flushSync } from 'react-dom'
-import JSZip from 'jszip'
 import {
   TARGETS, TARGET_GROUPS, DURATION_OPTIONS, H3_CHAIN_ADDENDUM, OUTPUT_COUNT_OPTIONS, VARIANT_TEMPS, VARIANT_NUDGES,
   GROK_IMAGE_RESOLUTIONS,
@@ -36,6 +35,7 @@ import ModelSelect from './components/ModelSelect'
 import ImagePanel from './components/ImagePanel'
 import HistoryImageGallery from './components/HistoryImageGallery'
 import LazyScriptwriter from './components/LazyScriptwriter'
+import { newZip } from './zip'
 import MinimaxRefPanel from './components/MinimaxRefPanel'
 import ImageRefsPanel from './components/ImageRefsPanel'
 import AdaptPanel from './components/AdaptPanel'
@@ -832,7 +832,7 @@ export default function App() {
   // ("3 variants" mode, see exportBundle below) export paths so both stay
   // byte-identical in everything except which prompt(s) they carry.
   const buildExportZip = async (variantResults, filenameSuffix, perClip = null) => {
-    const zip = new JSZip()
+    const zip = await newZip()
     const images = currentImages()
     for (const img of images) zip.file(img.name, img.base64, { base64: true })
     ;(imgs.refAudios || []).forEach((a, i) => {
@@ -952,12 +952,16 @@ export default function App() {
   // per variant instead of one download holding three competing prompts.
   const exportBundle = async () => {
     const successful = results.filter(r => r.text)
-    if (successful.length > 1) {
-      for (let i = 0; i < results.length; i++) {
-        if (results[i].text) await downloadExportZip([results[i]], `-variant-${i + 1}`)
+    try {
+      if (successful.length > 1) {
+        for (let i = 0; i < results.length; i++) {
+          if (results[i].text) await downloadExportZip([results[i]], `-variant-${i + 1}`)
+        }
+      } else {
+        await downloadExportZip(results, '')
       }
-    } else {
-      await downloadExportZip(results, '')
+    } catch (e) {
+      setGlobalError(`Export failed: ${e.message}`)
     }
   }
 
