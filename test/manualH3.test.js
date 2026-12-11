@@ -490,6 +490,12 @@ describe('buildTemplateBody (the "Manual Prompt" button)', () => {
     expect(body).not.toContain('<Subject 1> (S1)')
   })
 
+  it('Ref2VA with a bound voice but no line still gives the bound subject a speaker id', () => {
+    const refImages = [ref({ hash: 'a', role: 'subject_identity' })]
+    const body = buildTemplateBody({ mode: 'Ref2VA', refImages, refAudios: [{ subjectRef: 'a' }], scene: '', spokenLangTag: '[English]', ...settings })
+    expect(parseSubjectSpeakers(body)).toEqual({ 1: 'S1' })
+  })
+
   it('never emits a trailing placeholder second shot, in any mode', () => {
     for (const mode of ['T2VA', 'I2VA', 'L2VA', 'FL2VA', 'Ref2VA']) {
       const body = buildTemplateBody({ mode, refImages: [ref({ hash: 'a' })], refAudios: [], scene: '', dialogue: 'hi', delivery: '', spokenLangTag: '[English]', ...settings })

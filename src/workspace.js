@@ -204,6 +204,14 @@ export function buildSnapshot(w, { model, vision, outputCount, caption = null, c
 // Snapshot → workspace values, ready to hand to App's setters. One
 // implementation for restore() and for loading a queued item, which is the point:
 // they used to be two copies that could drift.
+// A typed dialogue line written into the Scene, for a target without a Dialogue field.
+export function withSpokenLine(scene, dialogue, delivery) {
+  const line = String(dialogue || '').trim()
+  if (!line) return scene
+  const how = String(delivery || '').trim()
+  return [scene, `Spoken line${how ? ` (${how})` : ''}: "${line}"`].filter(Boolean).join('\n')
+}
+
 export function snapshotToWorkspace(snap, { newId } = {}) {
   const out = {}
   for (const f of WORKSPACE_FIELDS) {
@@ -214,6 +222,13 @@ export function snapshotToWorkspace(snap, { newId } = {}) {
     // A missing OR null value falls back, so an entry saved before the field
     // existed never puts null into a controlled input.
     out[f.state] = (raw == null && 'fallback' in f) ? f.fallback : raw
+  }
+  // H3 had its own Dialogue field once; a line saved with it moves into the Scene.
+  const line = snap.target === 'minimax_h3' && !out.manualMode ? String(snap.dialogue || '').trim() : ''
+  if (line) {
+    out.scene = withSpokenLine(out.scene, line, snap.delivery)
+    out.dialogue = ''
+    out.delivery = ''
   }
   // A single-image snapshot's own `caption` IS that image's description (a
   // history entry's vision text, possibly hand-edited since; a queued item's

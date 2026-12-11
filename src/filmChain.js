@@ -6,6 +6,7 @@
 // so nothing is ever overwritten. Choosing a take copies that latent into the
 // scene's folder (clip_0000K), which the next clip continues from and which
 // H3 Chain Upscale reads. A scene is one unbroken chain: a hard cut starts a new one.
+// Each clip is written as one continuous shot; a change of view is a new clip.
 
 import { chainPlanFor, clampChainSeconds } from './chainTiming'
 import { parseH3Sections } from './directorShots'
@@ -48,6 +49,18 @@ export function addClip(film, { continues = true } = {}) {
   const prev = film.clips[film.clips.length - 1]
   if (!prev.chosen) return film
   return { ...film, clips: [...film.clips, newClip(prev, { continues })] }
+}
+
+// One letter per distinct prompt among a clip's takes, in order of first use.
+export function promptVersions(takes) {
+  const seen = []
+  return takes.map((t) => {
+    const text = t.prompt?.replace(/\s+/g, ' ').trim()
+    if (!text) return '?'
+    if (!seen.includes(text)) seen.push(text)
+    const n = seen.indexOf(text)
+    return n < 26 ? String.fromCharCode(65 + n) : String(n + 1)
+  })
 }
 
 export const takeRendering = (take) => !take.video && !take.error
@@ -115,11 +128,11 @@ export function filmMessageBlock(film, i) {
   const prev = film.clips[i - 1]
   const lines = [
     `Chained clip: the generated timeline is ${p.lengthSec} s; only ${p.startSec} s to ${p.endSec} s is kept in the film.`,
-    `All beats, shot changes and spoken words happen between ${p.startSec} s and ${p.endSec} s.`,
+    `All beats and spoken words happen between ${p.startSec} s and ${p.endSec} s.`,
   ]
-  if (film.goal.trim()) lines.push(`\nWhere the whole film is heading (move toward it step by step, do not finish it in this clip unless asked): ${film.goal.trim()}`)
+  if (film.goal.trim()) lines.push(`\nWhere the whole film is heading (move toward it step by step, taking as many clips as it needs; do not finish it in this clip unless asked): ${film.goal.trim()}`)
   if (!prev) {
-    lines.push('This is the first clip of an ongoing film: it opens on a clean cut at 0 s and ends mid-story, open for the next clip.')
+    lines.push('This is the first clip of an ongoing film: it opens directly on its setup at 0 s and ends mid-story, open for the next clip.')
     return lines.join('\n')
   }
   lines.push(`\nThis is clip ${i + 1} of an ongoing film. What already happened:`)
@@ -129,8 +142,8 @@ export function filmMessageBlock(film, i) {
     lines.push(`\nWhat the rendered previous clip ACTUALLY shows (trust this over its prompt where they differ):\n${prev.seen.trim()}`)
   }
   lines.push(p.continues
-    ? `\nThis clip CONTINUES the previous one without a cut. From 0 to ${p.startSec} s it shows the previous clip's ending, which already exists.`
-    : '\nThis clip starts a NEW scene: it opens on a clean cut at 0 s (new setup, angle or place), same people.')
+    ? `\nThis clip CONTINUES the previous one as the same unbroken shot. From 0 to ${p.startSec} s it shows the previous clip's ending, which already exists.`
+    : '\nThis clip starts a NEW scene: it opens directly on its new setup at 0 s (new angle or place), same people.')
   lines.push(
     clip.direction.trim()
       ? `What happens next, as asked by the user: ${clip.direction.trim()}`
@@ -139,6 +152,19 @@ export function filmMessageBlock(film, i) {
   )
   return lines.join('\n')
 }
+
+// What in a written clip prompt goes against "one continuous shot per clip". Only the
+// description counts, without spoken lines and on-screen text.
+export function filmShotIssues(prompt) {
+  const text = parseH3Sections(prompt).detailed.replace(/<d>[\s\S]*?<\/d>/gi, ' ').replace(/"[^"\n]*"|“[^”\n]*”/g, ' ')
+  const issues = []
+  if (new Set([...text.matchAll(/\[Shot\s+(\d+)\]/gi)].map((m) => m[1])).size > 1) issues.push('more than one shot')
+  if (/(?<![\w-])cut(?:s|ting|aways?)?(?![\w-])/i.test(text)) issues.push('the word "cut"')
+  return issues
+}
+
+// A refine call gets no "Chained clip" block, so the length is stated here.
+export const filmOneShotFix = (clip) => `Rewrite the description as ONE continuous shot: a single [Shot 1] (0.00–${clipPlan(clip).lengthSec.toFixed(2)}s), no later shot markers or shot timestamps, and never the word "cut". Turn changes of framing into camera movement and drop whatever does not fit into one shot. Keep everything else.`
 
 // The seconds of a delivered clip worth showing the vision model: a few across
 // it, most near the end, which is where the next clip picks up.

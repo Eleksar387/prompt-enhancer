@@ -5,6 +5,7 @@ import { aspectParts,
 import { btn, selStyle, presetById } from '../utils'
 import { callOllama, unloadAfterRun } from '../api'
 import { ADAPT_TARGETS, foldCaption, buildStylePart, buildAdaptUserText } from '../adapt'
+import { withSpokenLine } from '../workspace'
 import { withLoraTriggers } from '../loras'
 import { buildSnapshot } from '../workspace'
 import ModelSelect from './ModelSelect'
@@ -86,7 +87,10 @@ export default function AdaptPanel({
         ? (presetById(adaptRatioId, dest.resolutions) || dest.resolutions[0])
         : null
       const userText = buildAdaptUserText({
-        destTarget, scene, foldedCaption,
+        destTarget, foldedCaption,
+        // H3 has no Dialogue field: a line typed for the source goes into the scene.
+        scene: destTarget === 'minimax_h3' && TARGETS[sourceTarget]?.show.dialogue
+          ? withSpokenLine(scene, dialogue, delivery) : scene,
         sourceLabel: TARGETS[sourceTarget]?.label || sourceTarget,
         duration: adaptDuration, aspectRatio, stylePart, lengthPart,
         audio: destCaps.audioFields ? { soundscape, music } : null,

@@ -615,6 +615,9 @@ export function buildTemplateBody({ mode, refImages, refAudios, scene, dialogue,
     body += `\nThe camera cuts to <Subject ${speakingSubject}> (S1), who says, ${spoken}.`
   } else if (spoken) {
     body += `\n${spoken}`
+  } else if (bound.length) {
+    // A bound voice needs its speaker id in the body even with no line yet.
+    body += `\nThe camera cuts to <Subject ${speakingSubject}> (S1), who says «add the spoken line here».`
   }
   return withAnchors(body)
 }

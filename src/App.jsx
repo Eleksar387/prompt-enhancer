@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { flushSync } from 'react-dom'
 import {
-  TARGETS, TARGET_GROUPS, DURATION_OPTIONS, H3_CHAIN_ADDENDUM, OUTPUT_COUNT_OPTIONS, VARIANT_TEMPS, VARIANT_NUDGES,
+  TARGETS, TARGET_GROUPS, DURATION_OPTIONS, H3_FILM_ADDENDUM, OUTPUT_COUNT_OPTIONS, VARIANT_TEMPS, VARIANT_NUDGES,
   GROK_IMAGE_RESOLUTIONS,
   STYLE_OPTIONS, CREATIVITY_OPTIONS,
   PROMPT_LENGTH_OPTIONS, PROMPT_LENGTH_INJECT,
@@ -15,7 +15,7 @@ import { loadCfg, saveCfg, callOllama, generateImages, generateImagesGemini, gen
 import { loadComfyCfg, saveComfyCfg, uploadImage as uploadComfyImage, sendFilm, resolutionFields } from './comfy'
 import { useFilm } from './hooks/useFilm'
 import FilmPanel from './components/FilmPanel'
-import { filmMessageBlock, clipPlan, takeChain, takeOutputName, sendBlocker, updateClip, seenFrameTimes, VISION_PROMPT_FILM_END } from './filmChain'
+import { filmMessageBlock, filmShotIssues, filmOneShotFix, clipPlan, takeChain, takeOutputName, sendBlocker, updateClip, seenFrameTimes, VISION_PROMPT_FILM_END } from './filmChain'
 import {
   listHistory, getHistoryEntry, addHistoryEntry, deleteHistoryEntry, updateHistoryEntry,
   clearHistory as dbClearHistory, generateId, migrateFromLocalStorage, migrateFromIndexedDB,
@@ -66,7 +66,7 @@ import {
   VIDEO_CAPTION_KEY, knownVideoDescription, collectVideos, selectSections, REF_VIDEO_UNSPLIT_MESSAGE,
 } from './refVideo'
 import HighlightedTextarea from './components/HighlightedTextarea'
-import { stripCrossCutTags, sceneRequestsSpeech, wordBudget } from './dialogueSpans'
+import { stripCrossCutTags, sceneRequestsSpeech, sceneHasLines, wordBudget } from './dialogueSpans'
 import { notifyDone, setNotifyQuiet } from './notify'
 import { buildManualH3, buildManualSeed, buildH3Template } from './manualH3'
 
@@ -105,7 +105,7 @@ const blobToBase64 = (blob) => new Promise((resolve, reject) => {
 })
 
 // One-line "tell the AI what to change" bar under a result (prompt refinement).
-function RefineBar({ busy, canUndo, error, onRefine, onUndo }) {
+function RefineBar({ busy, canUndo, error, placeholder, onRefine, onUndo }) {
   const [draft, setDraft] = useState('')
   const go = () => { if (draft.trim() && !busy) { onRefine(draft); setDraft('') } }
   return (
@@ -113,7 +113,7 @@ function RefineBar({ busy, canUndo, error, onRefine, onUndo }) {
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <input value={draft} onChange={e => setDraft(e.target.value)} disabled={busy}
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); go() } }}
-          placeholder="Tell the AI what to change… (e.g. make it moodier, drop the dialogue, add rain)"
+          placeholder={placeholder || 'Tell the AI what to change… (e.g. make it moodier, drop the dialogue, add rain)'}
           style={{ flex: 1, minWidth: 0, boxSizing: 'border-box', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '7px 10px', fontSize: 13.5, color: 'var(--pe-ink)', outline: 'none' }} />
         <button onClick={go} disabled={busy || !draft.trim()}
           style={{ flexShrink: 0, padding: '6px 14px', borderRadius: 8, border: '1px solid var(--pe-accent-line)', background: 'none', color: (busy || !draft.trim()) ? 'var(--pe-ink-3)' : 'var(--pe-accent-ink)', fontSize: 13, fontWeight: 600, cursor: busy ? 'wait' : (!draft.trim() ? 'not-allowed' : 'pointer') }}>
@@ -300,7 +300,9 @@ export default function App() {
   const [takeCount, setTakeCount] = useState(1)
   const filmAllowed = target === 'minimax_h3' && (frameMode === 'ref' || (frameMode === 'single' && !imgs.firstImg))
   const film = filmAllowed ? filmApi.film : null
-  const videoAddendum = (activeVideo ? REF_VIDEO_ADDENDUM : '') + (film ? H3_CHAIN_ADDENDUM : '')
+  // Clip 2 onwards of an open film (Manual mode still reads the Scene box).
+  const filmContinuation = !!film && filmApi.index > 0 && !manualMode
+  const videoAddendum = (activeVideo ? REF_VIDEO_ADDENDUM : '') + (film ? H3_FILM_ADDENDUM : '')
   const admin = useAdminReview(TARGETS[target], frameMode, cfg.craftRules !== false, models.length ? writerModel : writerManual.trim(), videoAddendum)
   // Queue: pending "generate this later" items, persisted server-side (see db.js).
   // The hook owns its state and the run bookkeeping every job kind shares; the two
@@ -929,7 +931,7 @@ export default function App() {
           const audios = imgs.refAudios || []
           const voiceFiles = audios.map((a, i) => `voice-reference-${i + 1}.${(a.fileName && a.fileName.includes('.') ? a.fileName.split('.').pop() : imgExt(a.mediaType)).toLowerCase()}`)
           const built = buildSingleDirectorTimeline({
-            scene, dialogue, delivery, language: show.spokenLang ? spokenLangDef(spokenLangId).label : '',
+            scene, language: show.spokenLang ? spokenLangDef(spokenLangId).label : '',
             durationSec: clips[0].durationSec,
             refImages: frameMode === 'ref' ? imgs.refImages : [],
             refAudios: audios, voiceFiles,
@@ -1755,7 +1757,9 @@ export default function App() {
   // the plain onClick={enhance} handler ignores it, same as before.
   const enhance = async (opts = null) => {
     const hasImg = hasRequiredImages(workspace)
-    if (!canGenerateFrom(workspace)) return { ok: false, error: 'nothing to generate' }
+    // a later film clip is written from the film itself, so the Scene box may be empty
+    const gate = !opts?.queue && filmContinuation ? { ...workspace, scene: 'continue' } : workspace
+    if (!canGenerateFrom(gate)) return { ok: false, error: 'nothing to generate' }
 
     // Manual mode: zero AI calls, needs neither model — short-circuit before
     // the writer/vision-model guards below. See src/manualH3.js.
@@ -1793,8 +1797,7 @@ export default function App() {
 
     const stylePart = buildStylePart({
       style, creativity, targetType: t.type, showDialogue: show.dialogue, negative,
-      // a later film clip must not speak the typed line again
-      ...(film && filmApi.index > 0 ? { dialogue: '', delivery: '' } : { dialogue, delivery }),
+      dialogue, delivery,
       spokenLang: show.spokenLang ? spokenLangId : null,
       loras: activeLoras, refMods: activeRefMods, refModLabels: refModVirtual, targetId: target,
     })
@@ -1840,7 +1843,7 @@ export default function App() {
     const styleObj = STYLE_OPTIONS.find(s => s.id === style)
     const { text } = buildH3Template({
       mode, scene, duration, refImages: imgs.refImages, refAudios: imgs.refAudios,
-      soundscape, music, dialogue, delivery,
+      soundscape, music,
       spokenLangTag: show.spokenLang ? spokenLangDef(spokenLangId).tag : null,
       ratioToken: ratio?.token, ratioOrient: ratio?.orient,
       styleHint: styleObj && styleObj.id !== 'auto' ? styleObj.label : '',
@@ -1890,20 +1893,40 @@ export default function App() {
   }
 
   const nextFilmClip = (continues) => { filmApi.next(continues); setResults([]); setCaption(''); setSavedCaption('') }
-  // Opening a film also restores the settings and references its last clip was written with.
-  const openFilm = (id) => {
+  // The result box follows the selected clip, so → ComfyUI never sends another clip's prompt.
+  const showClipPrompt = (clip, i, h3Mode = h3ModeFor(frameMode, !!imgs.firstImg)) => {
+    const text = clip.prompt
+    setResults(text ? [{ label: `clip ${i + 1}`, text, saved: text, usage: null, loading: false, error: '', h3Mode }] : [])
+  }
+  // Opening a film also restores the settings and references its last sent clip was written
+  // with. That may be an earlier clip than the one shown, so its result is replaced.
+  const openFilm = async (id) => {
     const f = filmApi.films.find(x => x.id === id)
     const entry = history.find(h => h.id === [...(f?.clips || [])].reverse().find(c => c.historyId)?.historyId)
     filmApi.open(id)
-    if (entry) restore(entry)
+    setResults([]); setCaption(''); setSavedCaption('')
+    if (!f) return
+    if (entry) await restore(entry)
+    const i = f.clips.length - 1
+    showClipPrompt(f.clips[i], i, entry ? h3ModeFor(entry.frameMode, !!entry.firstImg) : undefined)
+    if (!f.clips[i].prompt) { setCaption(''); setSavedCaption('') }
   }
-  // The result box follows the selected clip, so → ComfyUI never sends another clip's prompt.
   const selectFilmClip = (i) => {
     filmApi.select(i)
-    const text = film.clips[i].prompt
-    setResults(text ? [{ label: `clip ${i + 1}`, text, saved: text, usage: null, loading: false, error: '', h3Mode: h3ModeFor(frameMode, !!imgs.firstImg) }] : [])
+    showClipPrompt(film.clips[i], i)
   }
   const startFilm = () => { filmApi.start(generateId()); setResults([]); setCaption(''); setSavedCaption('') }
+  // A deleted clip's prompt must not stay in the result box.
+  const clipCountRef = useRef({})
+  useEffect(() => {
+    const f = filmApi.film
+    const before = clipCountRef.current
+    clipCountRef.current = { id: f?.id, n: f?.clips.length }
+    if (f && before.id === f.id && f.clips.length < before.n) {
+      showClipPrompt(f.clips[f.clips.length - 1], f.clips.length - 1)
+      setCaption(''); setSavedCaption('')
+    }
+  }, [filmApi.film?.id, filmApi.film?.clips.length])
 
   const runWriter = async (frameDescription, stylePart, lengthPart, hasImg, opts = null) => {
     // Active RefMods are virtual Ref2VA references ("RefMod <Subject 1>" lines, no
@@ -1917,8 +1940,8 @@ export default function App() {
       ? buildAudioBlock(imgs.refAudios, { refModLabels: refModVirtual, only: hasImg ? 'refmod' : 'all' })
       : ''
     const writerFrameDescription = refModLines ? [frameDescription, refModLines, refModAudio].filter(Boolean).join('\n\n') : frameDescription
-    // A Scene that asks for talking, with no typed Dialogue: give the writer a number.
-    const wb = tcaps.structured && show.dialogue && !dialogue.trim() && sceneRequestsSpeech(scene)
+    // A Scene that asks for talking but gives no words: give the writer a number.
+    const wb = tcaps.structured && sceneRequestsSpeech(scene) && !sceneHasLines(scene)
       ? wordBudget(syllableBudget(duration, '', show.spokenLang ? spokenLangId : null)) : null
     const speechBudget = wb ? `\n\nSpeech budget: about ${wb[0]}–${wb[1]} spoken words fit this clip (rule 6c) — put them all in one shot.` : ''
     // a queued run is its own job, never part of the open film
@@ -1951,7 +1974,7 @@ export default function App() {
       return { ok: false, error: 'paused for admin review' }
     }
 
-    return runWriterCall({ user: userText, system: systemPromptFor(t, frameMode, cfg.craftRules !== false, effectiveWriter) + (opts?.queue && film ? videoAddendum.replace(H3_CHAIN_ADDENDUM, '') : videoAddendum), snapshot, h3Mode })
+    return runWriterCall({ user: userText, system: systemPromptFor(t, frameMode, cfg.craftRules !== false, effectiveWriter) + (opts?.queue && film ? videoAddendum.replace(H3_FILM_ADDENDUM, '') : videoAddendum), snapshot, h3Mode })
   }
 
   // Assigns enhanceRef every render (like resultsRef.current = results above),
@@ -2027,13 +2050,7 @@ export default function App() {
     setSavedCaption(caption)
     await runWriter(caption, stylePart, lengthPart, hasImgNow)
   }
-  const canGenerate = canGenerateFrom(workspace)
-  // The folded Audio group must still say so when the line won't fit the clip.
-  const dialogueTooLong = (() => {
-    if (!show.dialogue || !dialogue.trim()) return false
-    const b = syllableBudget(duration, dialogue, show.spokenLang ? spokenLangId : null)
-    return b.max != null && b.count > b.max
-  })()
+  const canGenerate = canGenerateFrom(filmContinuation ? { ...workspace, scene: 'continue' } : workspace)
   // The result column scrolls on its own: bring a new run or an Adapt into view.
   useEffect(() => {
     if (isLoading || adaptSourceOverride) outputColRef.current?.scrollTo?.({ top: 0 })
@@ -2048,6 +2065,8 @@ export default function App() {
   const buttonLabel = manualUI ? '✍ Assemble prompt'
     : visionBusy ? '👁 Reading images…'
     : writing ? '✦ Writing prompt…'
+    : filmContinuation && filmApi.busy === 'seen' ? 'Looking at the last clip…'
+    : film ? `✦ ${film.clips[filmApi.index].prompt || results.some(r => r.text) ? 'Rewrite' : 'Write'} clip ${filmApi.index + 1}`
     : t.type === 'image'
       ? (proposeMode ? '✦ Describe image as prompt' : '✦ Enhance prompt')
       : (proposeMode
@@ -2073,6 +2092,10 @@ export default function App() {
             : frameMode === 'ref'
               ? '(optional — leave blank to let the writer propose a scene from your reference images)'
               : imgs.firstImg ? '(optional — leave blank to let the writer propose one from the frame)' : ''
+
+  const speechHint = target === 'minimax_h3' && !manualUI
+    ? 'write spoken lines here too, e.g. Mara says "…"; otherwise the writer decides' : ''
+  const sceneHelp = [sceneHint.replace(/^\(|\)$/g, ''), speechHint].filter(Boolean).join('. ')
 
   const sceneLabel = t.type === 'image' ? 'Image Description' : t.type === 'text' ? 'Scene / Story Idea' : 'Your Scene'
   // Manual mode drops the matching seed straight into the textarea itself (see
@@ -2109,7 +2132,7 @@ export default function App() {
     </div>
   ) : null
 
-  const genBtnDisabled = isLoading || !canGenerate || admin.pending
+  const genBtnDisabled = isLoading || !canGenerate || admin.pending || (filmContinuation && filmApi.busy === 'seen')
   const genBtnStyle = {
     width: '100%', height: 54, padding: '0 24px', borderRadius: 10, border: 'none',
     background: genBtnDisabled ? 'var(--pe-line-soft)' : 'var(--pe-accent)',
@@ -2442,7 +2465,7 @@ export default function App() {
       <div className="mb-18">
         <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--pe-ink-2)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
           {sceneLabel}{' '}
-          {sceneHint && <Hint>{sceneHint.replace(/^\(|\)$/g, '')}</Hint>}
+          {sceneHelp && <Hint>{sceneHelp}</Hint>}
           {target === 'minimax_h3' && (
             <button
               onClick={() => {
@@ -2470,6 +2493,9 @@ export default function App() {
             </button>
           )}
         </div>
+        {filmContinuation && (
+          <div className="note-block">Not used for clip {filmApi.index + 1} — see “What happens next?” in the Film panel.</div>
+        )}
         <textarea value={scene} onChange={e => setScene(e.target.value)} placeholder={scenePlaceholder} rows={manualUI ? 10 : 4}
           style={{ width: '100%', boxSizing: 'border-box', background: 'var(--pe-surface)', border: '1px solid var(--pe-line)', borderRadius: 8, padding: '12px 14px', color: 'var(--pe-ink)', fontSize: 14, resize: 'vertical', outline: 'none', lineHeight: 1.6, transition: 'border-color 0.15s', fontFamily: manualUI ? 'ui-monospace, SFMono-Regular, Menlo, monospace' : 'inherit' }}
  />
@@ -2523,7 +2549,7 @@ export default function App() {
   const spokenBlock = (show.spokenLang && !manualUI && (
         <div className="mb-18">
           <label className="label-section">
-            Spoken Language <Hint>the language everyone in the video speaks — dialogue you type is translated into it</Hint>
+            Spoken Language <Hint>the language everyone in the video speaks — dialogue you write is translated into it</Hint>
           </label>
           <div className="row-wrap">
             {SPOKEN_LANGUAGES.map(l => (
@@ -2762,9 +2788,8 @@ export default function App() {
             </Fold>
           )}
           <Fold id="audio" title="Audio" forceOpen={manualUI}
-            summary={[dialogueTooLong && '⚠ dialogue too long', SPOKEN_LANGUAGES.find(l => l.id === spokenLangId)?.short, dialogue.trim() ? `“${dialogue.trim()}”` : 'no dialogue', soundscape.trim() && `sound: ${soundscape.trim()}`, music.trim() && `music: ${music.trim()}`].filter(Boolean).join(' · ')}>
+            summary={[SPOKEN_LANGUAGES.find(l => l.id === spokenLangId)?.short, soundscape.trim() && `sound: ${soundscape.trim()}`, music.trim() && `music: ${music.trim()}`].filter(Boolean).join(' · ')}>
             {spokenBlock}
-            {dialogueBlock}
             {soundBlock}
           </Fold>
         </>
@@ -2857,7 +2882,7 @@ export default function App() {
 
       {filmAllowed && (
         <FilmPanel api={filmApi} comfyUrl={comfyCfg.url} takeCount={takeCount} onTakeCount={setTakeCount} onReroll={rerollTake}
-          onWrite={() => enhance()} writing={visionBusy || results.some(r => r.loading)}
+          writing={visionBusy || results.some(r => r.loading)}
           onNext={nextFilmClip} onStart={startFilm} onOpen={openFilm} onSelect={selectFilmClip}
           refsChanged={!!film?.format && film.format.refs !== refKeys()} />
       )}
@@ -2873,18 +2898,20 @@ export default function App() {
         <button onClick={enhance} disabled={genBtnDisabled} style={{ ...genBtnStyle, flex: '1 1 230px', width: 'auto' }}>
           {buttonLabel}
         </button>
-        {target === 'minimax_h3' && !manualUI && (
+        {target === 'minimax_h3' && !manualUI && !film && (
           <button onClick={buildTemplatePrompt} disabled={genBtnDisabled}
             title="Instantly build a full H3 template from your current settings, with the description left as a placeholder to write yourself — no AI call"
             style={{ flexShrink: 0, padding: '9px 18px', borderRadius: 8, border: '1px solid var(--pe-accent-line)', background: 'none', color: genBtnDisabled ? 'var(--pe-ink-3)' : 'var(--pe-accent-ink)', fontSize: 14, fontWeight: 600, cursor: genBtnDisabled ? 'not-allowed' : 'pointer' }}>
             ✍ Manual Prompt
           </button>
         )}
-        <button onClick={addToQueue} disabled={!canGenerate || queue.busy}
-          title="Save this generation for later instead of running it now"
-          style={{ flexShrink: 0, padding: '9px 18px', borderRadius: 8, border: '1px solid var(--pe-accent-line)', background: 'none', color: (!canGenerate || queue.busy) ? 'var(--pe-ink-3)' : 'var(--pe-accent-ink)', fontSize: 14, fontWeight: 600, cursor: (!canGenerate || queue.busy) ? 'not-allowed' : 'pointer' }}>
-          + Add to Queue
-        </button>
+        {!film && (
+          <button onClick={addToQueue} disabled={!canGenerate || queue.busy}
+            title="Save this generation for later instead of running it now"
+            style={{ flexShrink: 0, padding: '9px 18px', borderRadius: 8, border: '1px solid var(--pe-accent-line)', background: 'none', color: (!canGenerate || queue.busy) ? 'var(--pe-ink-3)' : 'var(--pe-accent-ink)', fontSize: 14, fontWeight: 600, cursor: (!canGenerate || queue.busy) ? 'not-allowed' : 'pointer' }}>
+            + Add to Queue
+          </button>
+        )}
       </div>
       </div>
 
@@ -3054,7 +3081,7 @@ export default function App() {
                           fontSize: 13, cursor: comfySendStatus.state === 'sending' ? 'wait' : 'pointer',
                         }}
                       >
-                        {sent === 'sending' ? 'Sending…' : sent === 'done' ? '✓ Sent to ComfyUI' : sent === 'error' ? '✕ Failed' : '→ ComfyUI'}
+                        {sent === 'sending' ? 'Sending…' : sent === 'done' ? '✓ Sent to ComfyUI' : sent === 'error' ? '✕ Failed' : film ? `→ ComfyUI (${takeCount} take${takeCount > 1 ? 's' : ''})` : '→ ComfyUI'}
                       </button>
                     )
                   })()}
@@ -3113,8 +3140,15 @@ export default function App() {
                 <H3SyntaxBadge text={r.text} mode={r.h3Mode} refVideo={!!activeVideo} refImages={[...imgs.refImages, ...refModVirtual.filter(l => l.tag === 'Subject').map(l => ({ role: l.role }))]}
                   anchors={(imgs.refImages || []).map((im, i) => ({ pictureN: i + 1, atSeconds: im.atSeconds })).filter(a => a.atSeconds != null)} />
               )}
+              {film && r.text && !r.loading && !r.error && filmShotIssues(r.text).length > 0 && (
+                <div className="row-center-mt">
+                  <span className="note-block">A film clip works best as one shot. This prompt has {filmShotIssues(r.text).join(' and ')}.</span>
+                  <button onClick={() => refineResult(i, filmOneShotFix(film.clips[filmApi.index]))} disabled={!!r.refining} className="btn btn-lg">✦ Make it one shot</button>
+                </div>
+              )}
               {r.text && !r.loading && !r.error && (
                 <RefineBar key={`refine-${i}-${r.label}`} busy={!!r.refining} canUndo={!!r.refineStack?.length} error={r.refineError}
+                  placeholder={film ? 'Change this prompt… (e.g. slower, no dialogue)' : undefined}
                   onRefine={(text) => refineResult(i, text)} onUndo={() => undoRefine(i)} />
               )}
               {r.imgError && <div className="alert-danger-below">Render failed: {r.imgError}</div>}

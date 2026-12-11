@@ -171,7 +171,7 @@ describe('buildSnapshot', () => {
     expect(s).toMatchObject({
       target: 'minimax_h3', duration: '8 seconds', style: 'dramatic', creativity: 'loose',
       frameMode: 'ref', negative: 'watermark', scene: 'she turns',
-      dialogue: 'Wir müssen gehen', delivery: 'urgent whisper',
+      dialogue: '', delivery: '',   // H3 has no Dialogue field
       spokenLang: 'de', loraIds: ['a', 'b'], loraStrengths: { a: 1.3 }, refModIds: ['r1'], refModSubjects: { r1: 'Mara' },
       soundscape: 'rain', music: 'none',
       model: 'qwen2.5:14b', vision: 'llava', outputCount: 1, caption: 'a rainy window',
@@ -248,6 +248,14 @@ describe('buildSnapshot', () => {
 })
 
 describe('snapshot → workspace round trip', () => {
+  it('moves an old H3 entry’s typed dialogue into the scene', () => {
+    const old = { target: 'minimax_h3', scene: 'she turns', dialogue: 'Wir müssen gehen', delivery: 'urgent' }
+    const back = snapshotToWorkspace(old, { newId })
+    expect(back.scene).toBe('she turns\nSpoken line (urgent): "Wir müssen gehen"')
+    expect(back.dialogue).toBe('')
+    expect(snapshotToWorkspace({ ...old, target: 'ltx' }, { newId }).dialogue).toBe('Wir müssen gehen')
+  })
+
   it('restores every field of a full H3 ref-mode generation', () => {
     const w = h3Workspace()
     const back = snapshotToWorkspace(buildSnapshot(w, meta), { newId })
@@ -258,8 +266,8 @@ describe('snapshot → workspace round trip', () => {
     expect(back.frameMode).toBe(w.frameMode)
     expect(back.negative).toBe(w.negative)
     expect(back.scene).toBe(w.scene)
-    expect(back.dialogue).toBe(w.dialogue)
-    expect(back.delivery).toBe(w.delivery)
+    expect(back.dialogue).toBe('')
+    expect(back.delivery).toBe('')
     expect(back.spokenLangId).toBe(w.spokenLangId)
     expect(back.activeLoraIds).toEqual(w.activeLoraIds)
     expect(back.loraSubjects).toEqual(w.loraSubjects)
