@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { newFilm, addClip, removeLastClip, removeTake, canDeleteTake, canDeleteClip, chooseTake, updateClip, takeChain, sendBlocker, clipPlan, filmMessageBlock, seenFrameTimes, chosenVideos } from '../src/filmChain'
+import { newFilm, addClip, removeLastClip, removeTake, canDeleteTake, canDeleteClip, chooseTake, updateClip, takeChain, sendBlocker, clipPlan, filmMessageBlock, filmShotIssues, filmOneShotFix, seenFrameTimes, chosenVideos } from '../src/filmChain'
 
 const take = (id, prompt = 'detailed_description: [Shot 1] She sits.') => ({ id, prompt, video: { filename: `${id}.mp4`, subfolder: 'video' } })
 const rendered = (film, i, id) => chooseTake(updateClip(film, i, { takes: [take(id)] }), i, id)
@@ -69,6 +69,22 @@ describe('film chain', () => {
     expect(msg).toContain('she waves')
     expect(msg).toContain('they leave')
     expect(msg).toContain('CONTINUES')
+  })
+
+  it('keeps "cut" out of its own wording', () => {
+    const first = { ...newFilm('f'), goal: 'they leave' }
+    const one = rendered(first, 0, 'a')
+    for (const msg of [filmMessageBlock(first, 0), filmMessageBlock(addClip(one), 1), filmMessageBlock(addClip(one, { continues: false }), 1)]) {
+      expect(msg).not.toMatch(/\bcuts?\b/i)
+    }
+  })
+
+  it('flags a second shot and the word "cut" in the description only', () => {
+    const two = 'detailed_description: [Shot 1] (0.00–4.00s) She sits. At 4.00s, the camera cuts to [Shot 2] (4.00–8.00s) her hand.'
+    expect(filmShotIssues(two)).toEqual(['more than one shot', 'the word "cut"'])
+    const fine = 'subject_definitions: <Subject 1> wears a dress with a deep cut.\ndetailed_description: [Shot 1] (0.00–8.00s) She, in a low-cut dress, says <d>[English] Cut it out.</d> by a sign reading "CUT".'
+    expect(filmShotIssues(fine)).toEqual([])
+    expect(filmOneShotFix(newFilm('f').clips[0])).toContain('[Shot 1] (0.00–8.00s)')
   })
 
   it('samples mostly near the end', () => {

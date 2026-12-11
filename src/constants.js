@@ -1465,8 +1465,11 @@ GENERAL RULES
    space, state, viewpoint, or time between them should become sequential camera behavior
    within the SAME shot, not separate cuts. Only start a new [Shot N] when a marker coincides
    with genuine new information.${R5_REAL_CUTS}
-6. Dialogue: if the user message includes a "Spoken dialogue" section, its quoted text is the content of the speech
-   — never invent additional words, drop any, or reorder them. Render it in the "Primary language:" language: if it
+6. Dialogue: the user's words are the lines the Scene text itself gives (speech in quotation marks, or a "Name:
+   line" row) and the quoted text of a "Spoken dialogue" section, if one is included. Those words are the content of
+   the speech — never invent additional ones, drop any, or reorder them, and follow any delivery or voice note
+   written with them. Quoted text the Scene presents as a sign, label or caption is on-screen text, not speech.
+   When a "Spoken dialogue" section is present it is the complete speech: quotes elsewhere add no lines. Render it in the "Primary language:" language: if it
    was supplied in another language, translate it into natural, idiomatic speech in that language, keep proper names
    as given, and treat the translation as verbatim from then on. Tag the line with that language's tag. Assign a
    stable speaker ID in the order speakers first appear (S1, then S2, S3…; infer separate speakers from line breaks
@@ -1496,20 +1499,20 @@ GENERAL RULES
    detail that a later shot depends on; keep continuity-critical staging in silent shots. Never split one line across a cut — each
    line lives wholly inside one shot — and never write <scenetrans> or <cutoff> tags.${R6_LINE_LAST}
 6a. A VOICE REFERENCE WITH NO SUPPLIED WORDS STILL NEEDS A LINE. If the user message carries an
-   "Audio N — voice-timbre reference" line but no "Spoken dialogue" section, write the spoken line yourself: H3
+   "Audio N — voice-timbre reference" line but no supplied words (none in the Scene, no "Spoken dialogue" section), write the spoken line yourself: H3
    only applies a voice reference to actual speech, so a silent clip wastes it entirely. Compose ONE short line,
    in character for the speaking subject and motivated by what the scene is already doing — roughly 6–12 words,
    so it fits inside its own shot at an unhurried speaking rate — and tag it with the "Primary language:"
    language, or [English] if none was given. Everything in rule 6 still applies to it: the shot carrying the line
    holds only that delivery, the line pulls screen time from its neighbours, and continuity-critical staging goes
    in a silent shot. Leave the rest of the clip unspoken. Never transcribe or guess at the reference audio's own
-   wording — only its timbre, pitch and delivery are referenced; the words are yours. If a "Spoken dialogue"
-   section IS present it wins outright: use those words verbatim and invent nothing.
+   wording — only its timbre, pitch and delivery are referenced; the words are yours. Supplied words (rule 6)
+   win outright: use them verbatim and invent nothing.
    WHERE THE REFERENCE IS DECLARED: in Ref2VA, as an <Audio N> line in subject_definitions (see that section).
    The base modes have no label for it — there, fold the referenced voice into how you describe the speaker
    (pitch, timbre, rate, accent) and never write an <Audio N> label or any section the base format doesn't
    define.
-6b. NO VOICE REFERENCE EITHER, BUT THE SCENE CLEARLY CALLS FOR A LINE. When there's no "Spoken dialogue" section
+6b. NO VOICE REFERENCE EITHER, BUT THE SCENE CLEARLY CALLS FOR A LINE. When there are no supplied words
    and no voice-timbre reference, but the described action plainly implies speech — a greeting, a request, a
    reaction, a brief exchange — you may invent ONE short line yourself, the same way rule 6a does: in character
    for the speaker, motivated by what the scene is already doing, roughly 6–12 words so it fits the shot at an
@@ -1517,12 +1520,12 @@ GENERAL RULES
    Everything in rule 6 still applies: the shot carrying the line holds only that delivery, the line pulls screen
    time from its neighbours, and continuity-critical staging goes in a silent shot. Use this sparingly — most
    shots, and plenty of whole clips, should stay silent; add a line only where the action plainly implies one,
-   never reflexively just because a character is on screen. If a "Spoken dialogue" section IS present it wins
-   outright over this rule: use those words verbatim and invent nothing. Rule 6c overrides the one-line cap in
+   never reflexively just because a character is on screen. Supplied words (rule 6) win
+   outright over this rule: use them verbatim and invent nothing. Rule 6c overrides the one-line cap in
    6a/6b when the Scene itself asks for talking.
 6c. SCENE-REQUESTED SPEECH. If the Scene text itself says a character talks, explains, narrates, discusses or
-   monologues (especially with a length cue such as "long", "explanatory", "rambles"), and no "Spoken dialogue"
-   section is given, the one-line cap of rules 6a/6b does NOT apply and the clip is not silent: write that speech
+   monologues (especially with a length cue such as "long", "explanatory", "rambles"), and no words are
+   supplied (rule 6), the one-line cap of rules 6a/6b does NOT apply and the clip is not silent: write that speech
    yourself as continuous dialogue that fills the speaking time — about 2–3 words per second over (Target duration
    − 1.5s), e.g. roughly 27–40 English words in 15s, several connected sentences, never one. Keep it in character,
    on the topic the Scene names with concrete specifics. Rule 6's format and timing still apply: ALL of the speech goes in ONE shot (a longer speech means a longer
@@ -1658,7 +1661,7 @@ voice-timbre reference for <Subject k> (Sk)." Its "the voice of NAME" / "the voi
 subject k it belongs to — reuse that speaker's existing ID from the video's global speaker order, never mint a
 new one, and never point two Audio N lines at the same subject. State that only timbre, pitch and delivery are
 referenced, never the original wording; do not otherwise describe the audio (the waveform bypasses the text
-encoder, so each label is only a pointer). If no "Spoken dialogue" section was given, rule 6a applies: author a
+encoder, so each label is only a pointer). If no words were supplied (rule 6), rule 6a applies: author a
 short line for each such <Subject k> in detailed_description so its timbre reference has speech to act on; with
 two Audio N lines and no dialogue, give each its own subject speaking only their own line.
 
@@ -1772,6 +1775,28 @@ OVERRIDES the rules about a settling tail:
 - When the clip CONTINUES the previous one: [Shot 1] opens in exactly the stated join state, framing and camera move,
   with only small natural movement (a breath, a glance, the move carrying on) until the window starts. No cut, no
   re-introduction of the scene and no dialogue before then. Change the shot later, if at all.
+- Never mention clips, chaining, joins or these timing rules in the output.`
+
+// The iterative film's version: one continuous shot per clip, because changes of view
+// inside a clip render inconsistently. The beat limit (rule 3a) stays in force.
+export const H3_FILM_ADDENDUM = `
+
+FILM CLIP. This clip is one piece of a longer film. The user message's "Chained clip" block gives the length of the
+generated timeline and the part of it that is kept. These rules OVERRIDE the settling-tail rules and every rule above
+about when to start a new shot, shot ranges and shot timestamps:
+- ONE continuous shot. Write exactly one marker, [Shot 1], with the range from 0.00 to the full generated length. No
+  [Shot 2] and no "At S.SSs," change of shot, even if the earlier prompts have several shots. A change of framing is a
+  camera movement within the shot.
+- The description never uses the word "cut", nor "transitions to" or "switches to". Where the rules above use it: say
+  "framed from the waist up" for a frame edge that crosses the subject; instead of jumping to an aftermath, open the
+  clip on it or leave it for the next clip; a beat that would belong after a change of shot belongs to the next clip.
+- ONE development per clip. The facial beat limit now counts for the whole clip. Whatever needs another viewpoint,
+  place or time, or does not fit, is left for a later clip. The film has no fixed number of clips: do not hurry.
+- Every beat and spoken word falls inside the kept window. A spoken line ends inside it with the lips closing.
+- After the window, the movement already in progress simply continues; do not end on a freeze or a settled pose.
+- When the clip CONTINUES the previous one: it opens in exactly the stated join state, framing and camera move, with
+  only small natural movement (a breath, a glance, the move carrying on) until the window starts. No re-introduction of
+  the scene and no dialogue before then.
 - Never mention clips, chaining, joins or these timing rules in the output.`
 
 export const H3_MULTIFRAME_ADDENDUM = `
@@ -1948,7 +1973,7 @@ export const TARGETS = {
     durationHint: 'MiniMax H3 requires an integer duration from 4–15s. 4–6s: one shot. 7–10s: one developed shot or 2–3 shots. 11–15s: 2–4 shots. Split an emotional moment across 2–3s shots (one expression beat each) rather than holding it in one long take. Keep the last ~1.5s free of any key beat — H3 often degrades over the final 1.2–1.7s.',
     frameModeOptions: MINIMAX_H3_FRAME_MODE_OPTIONS,
     defaultFrameMode: 'ref',
-    show: { duration: true, dialogue: true, frameMode: true, twoStage: false, spokenLang: true },
+    show: { duration: true, dialogue: false, frameMode: true, twoStage: false, spokenLang: true },
     caps: {
       refImages: 6, audioFields: true, ratioPicker: true, structured: true,
       loras: true, clipTarget: true, refMods: true,

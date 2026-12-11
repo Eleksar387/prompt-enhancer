@@ -20,6 +20,7 @@
 // non-pose reference gets its own Subject number. Flag this to the user in the
 // UI copy as a visible, deliberate divergence from AI-mode output.
 
+import { canHaveVoice } from './voiceBinding'
 import { MINIMAX_H3_PRESERVE_OPTIONS } from './constants'
 
 // ── tag parsing ──────────────────────────────────────────────────────────
@@ -251,7 +252,7 @@ export function bindAudioToSubjects(refImages, refAudios) {
   const entries = numberSubjects(refImages)
   return (refAudios || []).map((a, i) => {
     const entry = entries.find(e => e.image.hash && e.image.hash === a.subjectRef)
-    if (!entry || entry.subjectM == null) return null
+    if (!entry || entry.subjectM == null || !canHaveVoice(entry.image.role)) return null
     return { audioN: i + 1, subjectM: entry.subjectM }
   })
 }
@@ -516,8 +517,7 @@ export function buildManualSeed(refImages, refAudios) {
   // to a subject that never gets a speaker id). So when 1-2 audios are bound,
   // the seed writes one <d>[Language] …</d> line per bound subject, each its own
   // shot, each its own speaker id (S1, S2…) in binding order — never just the
-  // main subject, since the bound subject may be a different reference
-  // entirely (e.g. a voice bound to the wardrobe or environment subject).
+  // main subject, since the voice may belong to a second person.
   // With no bound audio at all, fall back to the single generic line as before.
   const bound = bindAudioToSubjects(refImages || [], refAudios || [])
     .filter(Boolean)
@@ -615,6 +615,9 @@ export function buildTemplateBody({ mode, refImages, refAudios, scene, dialogue,
     body += `\nThe camera cuts to <Subject ${speakingSubject}> (S1), who says, ${spoken}.`
   } else if (spoken) {
     body += `\n${spoken}`
+  } else if (bound.length) {
+    // A bound voice needs its speaker id in the body even with no line yet.
+    body += `\nThe camera cuts to <Subject ${speakingSubject}> (S1), who says «add the spoken line here».`
   }
   return withAnchors(body)
 }

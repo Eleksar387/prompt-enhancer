@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom'
 // on whatever panel happens to own the popup.
 // `hidden` keeps the popup mounted but out of the way while one of its images is
 // being dragged onto a slot behind it.
-export default function Modal({ title, onClose, hidden = false, children }) {
+export default function Modal({ title, onClose, hidden = false, wide = false, children }) {
   const ref = useRef(null)
   const closeRef = useRef(onClose)
   closeRef.current = onClose
@@ -18,7 +18,8 @@ export default function Modal({ title, onClose, hidden = false, children }) {
     const onKey = (e) => {
       // The image lightbox sits above this popup and owns Escape while open.
       if (e.key !== 'Escape' || document.querySelector('[data-testid="image-lightbox"]')) return
-      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)) return   // don't lose a half-typed draft
+      // don't lose a half-typed draft; a ticked box has nothing to lose
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName) && !/^(checkbox|radio)$/.test(e.target.type)) return
       closeRef.current()
     }
     window.addEventListener('keydown', onKey)
@@ -35,7 +36,7 @@ export default function Modal({ title, onClose, hidden = false, children }) {
     >
       <div
         ref={ref} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}
-        style={{ width: 'min(900px, 100%)', maxHeight: '90vh', display: 'flex', flexDirection: 'column', background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 12, outline: 'none', fontFamily: 'var(--pe-font)', color: 'var(--pe-ink)' }}
+        style={{ width: wide ? 'min(1600px, 100%)' : 'min(900px, 100%)', maxHeight: '90vh', display: 'flex', flexDirection: 'column', background: 'var(--pe-rail)', border: '1px solid var(--pe-line)', borderRadius: 12, outline: 'none', fontFamily: 'var(--pe-font)', color: 'var(--pe-ink)' }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '12px 16px', borderBottom: '1px solid var(--pe-line)' }}>
           <strong style={{ fontSize: 15 }}>{title}</strong>

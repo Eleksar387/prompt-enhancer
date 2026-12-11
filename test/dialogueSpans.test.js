@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { splitDialogue, stripCrossCutTags, sceneRequestsSpeech, wordBudget } from '../src/dialogueSpans'
+import { splitDialogue, stripCrossCutTags, sceneRequestsSpeech, sceneHasLines, wordBudget } from '../src/dialogueSpans'
 
 describe('splitDialogue', () => {
   it('splits tag+quote and round-trips', () => {
@@ -45,5 +45,12 @@ describe('<d> dialogue wrapper', () => {
     const s = splitDialogue(t)
     expect(s.map(x => x.text).join('')).toBe(t)
     expect(s.filter(x => x.dialogue).map(x => x.text)).toEqual(['<d>[English] Hello there.</d>', '[German] "Tschüss"'])
+  })
+})
+
+describe('sceneHasLines', () => {
+  it('finds quoted words and Name: rows', () => {
+    for (const s of ['Mara says "Go."', 'Er sagt „Los“', 'MARA: We leave now', 'Mara (V.O.): once']) expect(sceneHasLines(s)).toBe(true)
+    for (const s of ['She explains how the machine works', 'A walk: slow, calm', 'Camera: slow push-in', 'Kamera: nah', 'Location: kitchen', '']) expect(sceneHasLines(s)).toBe(false)
   })
 })

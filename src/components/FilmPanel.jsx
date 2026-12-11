@@ -1,8 +1,10 @@
 import { comfyViewUrl } from '../comfy'
-import { useState, useRef, useCallback, useEffect } from 'react'
+import { useState, useRef, useCallback } from 'react'
 import Lightbox from './Lightbox'
+import TakeCompare from './TakeCompare'
+import { useVideoSource } from '../hooks/useVideoSource'
 import { FilmHelpButton, FilmHelpBody } from './FilmHelp'
-import { clipPlan, clipContinues, sendBlocker, chosenVideos, canDeleteTake, canDeleteClip, takeRendering, FILM_DRIFT_HINT_CLIPS, MAX_TAKES } from '../filmChain'
+import { clipPlan, clipContinues, sendBlocker, chosenVideos, canDeleteTake, canDeleteClip, takeRendering, promptVersions, FILM_DRIFT_HINT_CLIPS, MAX_TAKES } from '../filmChain'
 import { CHAIN_MIN_SECONDS, CHAIN_MAX_SECONDS, clampChainSeconds } from '../chainTiming'
 
 const box = { marginTop: 24, padding: 16, border: '1px solid var(--pe-accent-line)', borderRadius: 10, display: 'flex', flexDirection: 'column', gap: 12 }
@@ -14,13 +16,7 @@ function ZoomableVideo({ src, caption, loop, radius }) {
   const ref = useRef(null)
   const [open, setOpen] = useState(false)
   const close = useCallback(() => setOpen(false), [])
-  // Let go of the file when the preview goes away: ComfyUI cannot delete a video
-  // on Windows while it is still streaming it.
-  useEffect(() => {
-    const video = ref.current
-    if (video.getAttribute('src') !== src) video.src = src
-    return () => { video.removeAttribute('src'); video.load() }
-  }, [src])
+  useVideoSource(ref, src)
   const zoom = (e) => {
     e.preventDefault()
     ref.current?.pause()
@@ -37,10 +33,11 @@ function ZoomableVideo({ src, caption, loop, radius }) {
 
 // The iterative-film panel (MiniMax H3): film strip, the current clip's takes and
 // the step to the next clip. State lives in hooks/useFilm.js.
-export default function FilmPanel({ api, comfyUrl, takeCount, onTakeCount, onWrite, writing, onNext, onStart, onOpen, onSelect, onReroll, refsChanged }) {
+export default function FilmPanel({ api, comfyUrl, takeCount, onTakeCount, writing, onNext, onStart, onOpen, onSelect, onReroll, refsChanged }) {
   const { film, films, index, busy, error, joined } = api
   const [help, setHelp] = useState(false)
   const [rerolling, setRerolling] = useState(false)
+  const [comparing, setComparing] = useState(false)
   const reroll = async (take) => {
     setRerolling(true)
     try { await onReroll(take) } finally { setRerolling(false) }
@@ -75,6 +72,8 @@ export default function FilmPanel({ api, comfyUrl, takeCount, onTakeCount, onWri
   const blocker = sendBlocker(film, index)
   const pending = clip.takes.some(takeRendering)
   const deleting = busy === 'delete'
+  const versions = promptVersions(clip.takes)
+  const comparable = clip.takes.filter((t) => t.video).length > 1
   const clipLocked = deleting || !!busy || writing || !canDeleteClip(film)
 
   const askDeleteTake = (take, k) => {
@@ -130,7 +129,7 @@ export default function FilmPanel({ api, comfyUrl, takeCount, onTakeCount, onWri
           </select>
         </label>
       </div>
-      <div className="note-block">The Duration buttons above are ignored in a film. Write the prompt, check it, then press → ComfyUI on it.</div>
+      <div className="note-block">1. ✦ Write clip {index + 1} (button below) → 2. check the prompt, change it with ✦ Refine if needed → 3. → ComfyUI renders the takes → 4. keep one. The Duration buttons above are ignored in a film.</div>
       {chained >= FILM_DRIFT_HINT_CLIPS && <div className="note-block">This scene is {chained} clips long. Long chains drift in face and colour — consider a new scene next.</div>}
       {refsChanged && <div className="error-text">The reference images differ from the ones this film started with.</div>}
       {blocker && <div className="error-text">{blocker}</div>}
@@ -139,11 +138,6 @@ export default function FilmPanel({ api, comfyUrl, takeCount, onTakeCount, onWri
         <div>
           <span className="label-strong">What happens next? (empty = the writer decides)</span>
           <textarea value={clip.direction} onChange={(e) => api.patchClip(index, { direction: e.target.value })} rows={2} className="field" />
-          <div className="row-center-mt">
-            <button onClick={onWrite} disabled={writing || busy === 'seen'} className="btn btn-lg btn-accent">
-              {writing ? 'Writing…' : busy === 'seen' ? 'Looking at the last clip…' : `✦ Write clip ${index + 1}`}
-            </button>
-          </div>
         </div>
       )}
 
@@ -151,7 +145,7 @@ export default function FilmPanel({ api, comfyUrl, takeCount, onTakeCount, onWri
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
           {clip.takes.map((t, k) => (
             <div key={t.id} style={{ width: 260, display: 'flex', flexDirection: 'column', gap: 6, padding: 8, borderRadius: 8, border: `1px solid ${clip.chosen === t.id ? 'var(--pe-ok)' : 'var(--pe-line)'}` }}>
-              <span className="note-block">Take {k + 1} · seed {t.seed}</span>
+              <span className="note-block">Take {k + 1} · Prompt {versions[k]} · seed {t.seed}</span>
               {t.video && deleting
                 ? <span className="note-block">Deleting…</span>
                 : t.video
@@ -184,6 +178,16 @@ export default function FilmPanel({ api, comfyUrl, takeCount, onTakeCount, onWri
             </div>
           ))}
         </div>
+      )}
+      {comparable && (
+        <div className="row-center">
+          <button onClick={() => setComparing(true)} disabled={deleting} className="btn btn-lg">⇆ Compare takes</button>
+          <span className="note-block">The same prompt letter means the same prompt text.</span>
+        </div>
+      )}
+      {comparing && comparable && (
+        <TakeCompare clip={clip} clipNumber={index + 1} comfyUrl={comfyUrl} busy={busy} error={error}
+          onChoose={(id) => api.choose(index, id)} onClose={() => setComparing(false)} />
       )}
       {pending && <div className="row-center"><button onClick={api.collect} className="btn btn-lg">Check ComfyUI now</button><span className="note-block">Checked every 10 s. If nothing starts, look at the ComfyUI tab: it may be waiting for you to confirm a warning.</span></div>}
       {clip.takes.length > 0 && !pending && <div className="note-block">Not happy? 🎲 New seed renders a take's prompt again. To change the prompt, edit it and press → ComfyUI. New takes are added, none are lost.</div>}

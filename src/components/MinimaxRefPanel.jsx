@@ -4,6 +4,7 @@ import { generateId } from '../db'
 import { imageHash, blobUrlToBase64 } from '../utils'
 import { bindableLoras, LORA_KINDS } from '../loras'
 import { numberSubjects } from '../manualH3'
+import { canHaveVoice, assignVoice } from '../voiceBinding'
 import { hasDragImage, takeDragImage, resolveDragImage } from '../imageDrag'
 import VoiceLibraryGallery from './VoiceLibraryGallery'
 import RefVideoBlock from './RefVideoBlock'
@@ -161,7 +162,7 @@ const refFromData = (d) => ({
 
 // A reference image's LoRA and voice binding both live on the image's OWN
 // card (LoRA: `im.loraId`; voice: the linked audio's own `subjectRef`,
-// pointing back at `im.hash` — set from here via `setImageVoice`) rather than
+// pointing back at `im.hash` — set from here via `assignVoice`) rather than
 // scattered across a separate LoRA panel and a separate audio-card picker —
 // "assign the image, and its LoRA/voice right there with it." Works in both
 // the normal AI-driven pipeline and Manual mode (see src/manualH3.js); the
@@ -174,7 +175,7 @@ function MinimaxRefPanel({
   onRenameVoiceLibraryCharacter = null, onSaveAudioToVoiceLibrary = null,
   video = null, onVideoChange = null, videoLibraryProps = null,
   imageLibrary = null,  // the image library button, owned by App
-  refModSubjects = [], // [{ key: 'refmod:<id>', label: '<Subject 1>', name }] — RefMod subjects a voice can bind to
+  refModSubjects = [], // [{ key: 'refmod:<id>', label: '<Subject 1>', name }] — to name a RefMod-bound voice; set in RefModPanel
 }) {
   const fileInputRef = useRef(null)
   const audioInputRef = useRef(null)
@@ -207,6 +208,11 @@ function MinimaxRefPanel({
   }
   const removeImage = (id) => onChange(images.filter(im => im.id !== id))
   const updateImage = (id, patch) => onChange(images.map(im => im.id === id ? { ...im, ...patch } : im))
+  // A role that cannot speak drops the image's voice link along with its picker.
+  const changeRole = (im, role) => {
+    updateImage(im.id, { role })
+    if (!canHaveVoice(role) && audios.some(a => a.subjectRef === im.hash)) onAudiosChange(assignVoice(audios, im.hash, ''))
+  }
 
   const takeAudio = (file) => {
     if (audios.length >= MAX_AUDIOS) return
@@ -238,7 +244,7 @@ function MinimaxRefPanel({
   // original session, so prefer the user's own note over the generic role
   // label, which is closer to "what kind of reference" than a name.
   const contextNameFor = (a) => {
-    const linked = subjectBearing.find(im => im.hash === a.subjectRef)
+    const linked = speakers.find(im => im.hash === a.subjectRef)
     if (!linked) return ''
     return (linked.note || '').trim() || (MINIMAX_H3_REF_ROLES.find(r => r.id === linked.role)?.label || '')
   }
@@ -252,9 +258,8 @@ function MinimaxRefPanel({
     } catch { /* best-effort — no confirmation flash on failure */ }
   }
 
-  // Subject-bearing references only — a Pose/Composition image never defines
-  // a <Subject N>, so it's not a valid LoRA/audio binding target.
-  const subjectBearing = images.filter(im => im.role !== 'pose_composition')
+  // The images a voice can belong to (Subject / Identity only).
+  const speakers = images.filter(im => canHaveVoice(im.role))
   const loraChoices = bindableLoras(loras, activeLoraIds, images)
   const loraLabel = (l) => {
     const short = (LORA_KINDS.find(k => k.id === l.kind) || LORA_KINDS[0]).short
@@ -269,20 +274,6 @@ function MinimaxRefPanel({
   // look them up, so show the actual resolved tag(s) right on each card
   // (same numbering `src/manualH3.js`'s assembler and validator use).
   const numberedEntries = numberSubjects(images)
-
-  // One voice per reference image, set from the image's own card. subjectRef
-  // lives on the audio (the join key), so this is a derived write: clear this
-  // image's OLD claim (whichever audio pointed at it) before writing the new
-  // one — and if the newly-picked audio previously pointed at a DIFFERENT
-  // image, that other image's claim silently drops too, since it's a single
-  // scalar field per audio. Same idea as ScriptwriterVoiceRefs' characterId.
-  const setImageVoice = (imageHashVal, audioId) => {
-    onAudiosChange(audios.map(a => {
-      if (a.subjectRef === imageHashVal && a.id !== audioId) return { ...a, subjectRef: null }
-      if (a.id === audioId) return { ...a, subjectRef: imageHashVal }
-      return a
-    }))
-  }
 
   const warnings = refWarnings(images, duration)
 
@@ -325,7 +316,7 @@ function MinimaxRefPanel({
               <div style={cardGrid}>
                 <div>
                   <label className="label-tiny">Role</label>
-                  <RoleSelect value={im.role} captions={im.captions} onChange={roleId => updateImage(im.id, { role: roleId })}
+                  <RoleSelect value={im.role} captions={im.captions} onChange={roleId => changeRole(im, roleId)}
                     title={`${MINIMAX_H3_REF_ROLES.find(r => r.id === im.role)?.hint || ''}${im.captions?.[im.role]
                       ? ' · already described for this role — the cached description will be reused'
                       : ' · not described for this role yet — a fresh AI description will be generated'}`} />
@@ -345,17 +336,19 @@ function MinimaxRefPanel({
                         {loraChoices.map(l => <option key={l.id} value={l.id}>{loraLabel(l)}</option>)}
                       </select>
                     </div>
-                    <div>
-                      <label className="label-tiny">Voice</label>
-                      <select
-                        className="field"
-                        value={audios.find(a => a.subjectRef === im.hash)?.id || ''}
-                        onChange={e => setImageVoice(im.hash, e.target.value)}
-                      >
-                        <option value="">— none —</option>
-                        {audios.map((a, ai) => <option key={a.id} value={a.id}>Audio {ai + 1} · {a.fileName}</option>)}
-                      </select>
-                    </div>
+                    {canHaveVoice(im.role) && (
+                      <div>
+                        <label className="label-tiny">Voice</label>
+                        <select
+                          className="field"
+                          value={audios.find(a => a.subjectRef === im.hash)?.id || ''}
+                          onChange={e => onAudiosChange(assignVoice(audios, im.hash, e.target.value))}
+                        >
+                          <option value="">— none —</option>
+                          {audios.map((a, ai) => <option key={a.id} value={a.id}>Audio {ai + 1} · {a.fileName}</option>)}
+                        </select>
+                      </div>
+                    )}
                     {im.loraId && (
                       <div>
                         <label className="label-tiny">LoRA strength</label>
@@ -440,33 +433,19 @@ function MinimaxRefPanel({
                 <button onClick={() => removeAudio(a.id)} style={{ padding: '5px 10px', borderRadius: 6, border: '1px solid var(--pe-danger-line)', background: 'var(--pe-danger-bg)', color: 'var(--pe-danger)', fontSize: 13, cursor: 'pointer', flexShrink: 0 }}>Remove</button>
               </div>
               <audio controls src={`data:${a.mediaType || 'audio/mpeg'};base64,${a.base64}`} style={{ width: '100%', height: 32 }} />
-              {/* The binding is set from the image's own card ("Voice" select
-                  above) — this is just a read-only reflection so the audio
-                  list stays scannable without hunting through every image. */}
+              {/* The binding is set on the image's card or the RefMod's chip —
+                  this is just a read-only reflection so the audio list stays
+                  scannable. */}
               <div className="note">
                 {(() => {
-                  const linked = subjectBearing.find(im => im.hash === a.subjectRef)
+                  const linked = speakers.find(im => im.hash === a.subjectRef)
                   const rm = refModSubjects.find(r => r.key === a.subjectRef)
                   if (rm) return `→ linked to RefMod ${rm.label}${rm.name ? ` (${rm.name})` : ''}`
                   return linked
                     ? `→ linked to Image ${images.indexOf(linked) + 1} (${MINIMAX_H3_REF_ROLES.find(r => r.id === linked.role)?.label || linked.role})`
-                    : 'Not linked to a reference image — set this from the image card above.'
+                    : 'Not linked — pick it as Voice on a Subject / Identity image card or RefMod.'
                 })()}
               </div>
-            </div>
-          ))}
-        </div>
-      )}
-      {refModSubjects.length > 0 && (
-        <div style={{ order: 3, gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {refModSubjects.map(rm => (
-            <div key={rm.key} className="row-center">
-              <span className="note-md">RefMod {rm.label}{rm.name ? ` · ${rm.name}` : ''} — Voice</span>
-              <select className="field field-auto" value={audios.find(a => a.subjectRef === rm.key)?.id || ''}
-                onChange={e => setImageVoice(rm.key, e.target.value)}>
-                <option value="">— none —</option>
-                {audios.map((a, ai) => <option key={a.id} value={a.id}>Audio {ai + 1} · {a.fileName}</option>)}
-              </select>
             </div>
           ))}
         </div>
